@@ -9,81 +9,48 @@ jobs:
     env:
       MAXCALL_DIR: "C:\\maxcall"
     steps:
-      - name: Run login automation
+      - name: Capture app state
         shell: powershell
-        env:
-          MAXCALL_TEST_USER: ${{ vars.MAXCALL_TEST_USER }}
-          MAXCALL_TEST_PASS: ${{ secrets.MAXCALL_TEST_PASS }}
         run: |
-          $ErrorActionPreference = "Stop"
+          $ErrorActionPreference = "Continue"
           $dir = $env:MAXCALL_DIR
-          $result = @{ user = $env:MAXCALL_TEST_USER; steps = @{}; success = $false; error = $null }
-          try {
-            Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Stop-Process -Force
-            Start-Sleep -Seconds 2
-            $log = Join-Path $dir "maxcall_debug.log"
-            if (Test-Path $log) { Remove-Item $log -Force }
-            Start-Process -FilePath (Join-Path $dir "MaxCall.exe") -WorkingDirectory $dir | Out-Null
+          Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 2
+          $log = Join-Path $dir "maxcall_debug.log"
+          if (Test-Path $log) { Remove-Item $log -Force }
+          Start-Process -FilePath (Join-Path $dir "MaxCall.exe") -WorkingDirectory $dir | Out-Null
+          Start-Sleep -Seconds 15
 
-            Add-Type -AssemblyName UIAutomationClient
-            Add-Type -AssemblyName UIAutomationTypes
-            $win = $null
-            for ($try = 0; $try -lt 15; $try++) {
-              Start-Sleep -Seconds 2
-              $p = Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Select-Object -First 1
-              if (-not $p) { continue }
-              $pidCond = New-Object System.Windows.Automation.PropertyCondition(
-                [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p.Id)
-              $wins = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
-                [System.Windows.Automation.TreeScope]::Children, $pidCond)
-              foreach ($w in $wins) {
-                if ($w.Current.Name -match "MaxCall") { $win = $w; break }
-              }
-              if ($win) { break }
-            }
-            $result.steps.before = @{ id = $p.Id; title = $p.MainWindowTitle; hwnd = $p.MainWindowHandle; found = [bool]$win }
-            if (-not $win) { throw "no login window found" }
+          $p = Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Select-Object -First 1
+          "process: id=$($p.Id) title='$($p.MainWindowTitle)' hwnd=$($p.MainWindowHandle)" | Out-File (Join-Path $env:GITHUB_WORKSPACE "diag.txt")
+          Get-Process | Where-Object { $_.MainWindowTitle -match "MaxCall" } |
+            ForEach-Object { "window: $($_.ProcessName) $($_.Id) '$($_.MainWindowTitle)'" } |
+            Out-File -Append (Join-Path $env:GITHUB_WORKSPACE "diag.txt")
 
-            $editCond = New-Object System.Windows.Automation.PropertyCondition(
-              [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-              [System.Windows.Automation.ControlType]::Edit)
-            $edits = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $editCond)
-            $result.steps.edits = $edits.Count
-            if ($edits.Count -lt 2) { throw "login form edits not found" }
-            $edits.Item(0).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($env:MAXCALL_TEST_USER)
-            $edits.Item(1).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($env:MAXCALL_TEST_PASS)
-
-            $btnCond = New-Object System.Windows.Automation.PropertyCondition(
-              [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-              [System.Windows.Automation.ControlType]::Button)
-            $buttons = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $btnCond)
-            $signin = $null
-            foreach ($b in $buttons) { if ($b.Current.Name -match "Sign in") { $signin = $b; break } }
-            if (-not $signin) { throw "Sign in button not found" }
-            $signin.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-            $result.steps.clicked = $true
-
-            Start-Sleep -Seconds 20
-            $after = Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Select-Object -First 1
-            $result.steps.after = if ($after) { @{ id = $after.Id; title = $after.MainWindowTitle; alive = $true } } else { @{ alive = $false } }
-            if (Test-Path $log) {
-              $lines = Get-Content $log
-              $result.steps.log = $lines | Select-Object -Last 80
-              $result.steps.hasAudio = ($lines -match "\[audio\]").Count
-              $result.steps.hasShell = ($lines -match "shell:").Count
-              $result.steps.hasDump = (Get-ChildItem (Join-Path $env:LOCALAPPDATA "MaxCall") -Filter "dump_*.dmp" -ErrorAction SilentlyContinue | Measure-Object).Count
-            }
-            $result.success = $true
-          } catch {
-            $result.error = $_.ToString()
+          if (Test-Path $log) {
+            "--- log ---" | Out-File -Append (Join-Path $env:GITHUB_WORKSPACE "diag.txt")
+            Get-Content $log | ForEach-Object { $_ } | Out-File -Append (Join-Path $env:GITHUB_WORKSPACE "diag.txt")
           }
-          $result | ConvertTo-Json -Depth 8 | Out-File -Encoding utf8 (Join-Path $env:GITHUB_WORKSPACE "login-diag.json")
+          $dumps = Get-ChildItem (Join-Path $env:LOCALAPPDATA "MaxCall") -Filter "dump_*.dmp" -ErrorAction SilentlyContinue
+          "dumps: $($dumps.Count) latest=$($dumps | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty LastWriteTime)" |
+            Out-File -Append (Join-Path $env:GITHUB_WORKSPACE "diag.txt")
+
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          $bmp.Save((Join-Path $env:GITHUB_WORKSPACE "screen.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
 
       - name: Upload diagnostic
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: login-diag
-          path: login-diag.json
+          path: |
+            diag.txt
+            screen.png
           if-no-files-found: warn
           retention-days: 3
