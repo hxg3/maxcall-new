@@ -243,6 +243,30 @@ BOOL CmicrosipApp::InitInstance()
 		return FALSE;
 	}
 
+	// Headless check of the group-transfer POST: same URL, headers and form
+	// encoding the shell uses, so the runner can prove the C++ half end to end.
+	if (_tcsstr(theApp.m_lpCmdLine, _T("--diag-xfer")) != NULL) {
+		const char* envUser = getenv("MAXCALL_TEST_USER");
+		const char* envPass = getenv("MAXCALL_TEST_PASS");
+		if (envUser && envPass) {
+			CString username(envUser), password(envPass);
+			CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
+			CString post = _T("targets=104&origin=103&caller=91128088");
+			URLGetAsyncData r = URLGetSync(
+				_T("http://maxcall.local:3001/api/transfer/group"), true, post, headers);
+			FILE* f = fopen("maxcall_debug.log", "a");
+			if (f) {
+				fprintf(f, "[diag-xfer] status=%d body=%s\n", r.statusCode, (LPCSTR)r.body);
+				fclose(f);
+			}
+		}
+		else {
+			FILE* f = fopen("maxcall_debug.log", "a");
+			if (f) { fprintf(f, "[diag-xfer] missing test credentials\n"); fclose(f); }
+		}
+		return FALSE;
+	}
+
 	// Headless check of the feedback queue (Tasks tab): runs the very same
 	// request the tab makes, so the Windows CI job can prove on a real machine
 	// that the server answers with tasks instead of an empty list.

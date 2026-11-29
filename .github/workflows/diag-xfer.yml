@@ -1,0 +1,41 @@
+name: Temporary Transfer Diagnostic
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 10
+    env:
+      MAXCALL_DIR: "C:\\maxcall"
+      MIRROR_BASE: "http://maxcall.local:3001/updates"
+      MAXCALL_TEST_USER: ${{ vars.MAXCALL_TEST_USER }}
+      MAXCALL_TEST_PASS: ${{ secrets.MAXCALL_TEST_PASS }}
+    steps:
+      - name: Run the client-side transfer POST
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = $env:MAXCALL_DIR
+          $out = Join-Path $env:GITHUB_WORKSPACE "diag.txt"
+          Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 2
+          $manifest = Invoke-RestMethod "$($env:MIRROR_BASE)/update.json"
+          Invoke-WebRequest "$($env:MIRROR_BASE)/MaxCall.exe" -OutFile "$dir\MaxCall.exe" -UseBasicParsing
+          if ((Get-FileHash "$dir\MaxCall.exe" -Algorithm SHA256).Hash.ToLower() -ne $manifest.sha256) { throw "checksum mismatch" }
+          $log = Join-Path $dir "maxcall_debug.log"
+          if (Test-Path $log) { Remove-Item $log -Force }
+          Start-Process -FilePath "$dir\MaxCall.exe" -ArgumentList "--diag-xfer" `
+            -WorkingDirectory $dir -Wait -PassThru -NoNewWindow | Out-Null
+          "version=$($manifest.version)" | Out-File $out
+          if (Test-Path $log) { Get-Content $log | ForEach-Object { $_ } | Out-File -Append $out }
+          else { "(no log)" | Out-File -Append $out }
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xfer-diag
+          path: diag.txt
+          if-no-files-found: warn
+          retention-days: 3
