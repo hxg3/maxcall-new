@@ -1027,8 +1027,10 @@ LRESULT MainShellDlg::OnShellAgents(WPARAM wParam, LPARAM lParam)
 			free(ucs2);
 		}
 	}
+	// Pass the JSON as a JS object literal, not as an escaped string. Quoting
+	// and backslash escaping made WebView2 drop the payload on some machines.
 	CString js;
-	js.Format(_T("onAvailableAgents('%s')"), EscapeJs(json));
+	js.Format(_T("onAvailableAgents(%s)"), (LPCTSTR)json);
 	ExecuteShellScript(js);
 	if (result) delete result;
 	return 0;

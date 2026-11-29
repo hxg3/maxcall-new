@@ -662,9 +662,12 @@ const MaxCallBridge = {
   },
 
   /** Roster of online agents for the group-transfer picker. */
-  onAvailableAgents(jsonText) {
-    let payload = null;
-    try { payload = JSON.parse(String(jsonText || '{}')); } catch { payload = {}; }
+  onAvailableAgents(input) {
+    let payload = input;
+    if (typeof payload === 'string') {
+      try { payload = JSON.parse(payload || '{}'); } catch { payload = {}; }
+    }
+    if (!payload || typeof payload !== 'object') payload = {};
     _availableAgents = Array.isArray(payload.agents) ? payload.agents
       .map((a) => ({ extension: String(a && a.extension || ''), name: String(a && a.name || '') }))
       .filter((a) => /^\d{3,4}$/.test(a.extension)) : [];
