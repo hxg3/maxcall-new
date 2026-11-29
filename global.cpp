@@ -397,9 +397,27 @@ void msip_set_sound_device(int outDev, bool forse) {
 		pjsua_snd_dev_param_default(&params);
 		params.capture_dev = msip_audio_input;
 		params.playback_dev = outDev;
-		if (pjsua_set_snd_dev2(&params) != PJ_SUCCESS) {
+		pj_status_t status = pjsua_set_snd_dev2(&params);
+		FILE* fp = fopen("maxcall_debug.log", "a");
+		if (fp) {
+			fprintf(fp, "[snd] request in=%d out=%d status=%d\n",
+				msip_audio_input, outDev, (int)status);
+			fclose(fp);
+		}
+		if (status != PJ_SUCCESS) {
 			params.mode |= PJSUA_SND_DEV_SPEAKER_ONLY;
-			pjsua_set_snd_dev2(&params);
+			status = pjsua_set_snd_dev2(&params);
+			fp = fopen("maxcall_debug.log", "a");
+			if (fp) {
+				fprintf(fp, "[snd] speaker-only retry status=%d\n", (int)status);
+				fclose(fp);
+			}
+		}
+	} else {
+		FILE* fp = fopen("maxcall_debug.log", "a");
+		if (fp) {
+			fprintf(fp, "[snd] keep in=%d out=%d requested=%d\n", in, out, outDev);
+			fclose(fp);
 		}
 	}
 }
