@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "BASE=http://192.168.1.32:3001/updates"
-set "DIR=C:\maxcall"
+set "DIR=%LOCALAPPDATA%\maxcall-agent"
 
 if not exist "%DIR%" mkdir "%DIR%"
 REM The reception PC has a proxy that blackholes LAN hosts; bypass it.
