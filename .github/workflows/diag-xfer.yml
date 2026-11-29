@@ -21,11 +21,12 @@ jobs:
           try { Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Stop-Process -Force } catch { }
           Start-Sleep -Seconds 2
           $manifest = Invoke-RestMethod "$($env:MIRROR_BASE)/update.json"
-          Invoke-WebRequest "$($env:MIRROR_BASE)/MaxCall.exe" -OutFile "$dir\MaxCall.exe" -UseBasicParsing
-          if ((Get-FileHash "$dir\MaxCall.exe" -Algorithm SHA256).Hash.ToLower() -ne $manifest.sha256) { throw "checksum mismatch" }
+          $diagExe = Join-Path $dir "MaxCall-diag.exe"
+          Invoke-WebRequest "$($env:MIRROR_BASE)/MaxCall.exe" -OutFile $diagExe -UseBasicParsing
+          if ((Get-FileHash $diagExe -Algorithm SHA256).Hash.ToLower() -ne $manifest.sha256) { throw "checksum mismatch" }
           $log = Join-Path $dir "maxcall_debug.log"
           if (Test-Path $log) { Remove-Item $log -Force }
-          Start-Process -FilePath "$dir\MaxCall.exe" -ArgumentList "--diag-xfer" `
+          Start-Process -FilePath $diagExe -ArgumentList "--diag-xfer" `
             -WorkingDirectory $dir -Wait -PassThru -NoNewWindow | Out-Null
           "version=$($manifest.version)" | Out-File $out
           if (Test-Path $log) { Get-Content $log | ForEach-Object { $_ } | Out-File -Append $out }
