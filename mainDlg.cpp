@@ -3357,9 +3357,17 @@ void CmainDlg::PJAudioCodecs()
 							}
 							param.info.avg_bps = 96000;
 							param.info.max_bps = 96000;
-							param.setting.dec_fmtp.param[param.setting.dec_fmtp.cnt].name = pj_str("stereo");
-							param.setting.dec_fmtp.param[param.setting.dec_fmtp.cnt].val = pj_str("1");
-							param.setting.dec_fmtp.cnt++;
+							// Never write past the fixed-size fmtp array: doing so
+							// corrupts the stack and killed the app right after
+							// PJSIP started on machines with stereo Opus enabled.
+#ifndef PJMEDIA_CODEC_MAX_FMTP_CNT
+#define PJMEDIA_CODEC_MAX_FMTP_CNT 16
+#endif
+							if (param.setting.dec_fmtp.cnt < PJMEDIA_CODEC_MAX_FMTP_CNT) {
+								param.setting.dec_fmtp.param[param.setting.dec_fmtp.cnt].name = pj_str("stereo");
+								param.setting.dec_fmtp.param[param.setting.dec_fmtp.cnt].val = pj_str("1");
+								param.setting.dec_fmtp.cnt++;
+							}
 							pjsua_codec_set_param(&codec_id, &param);
 						}
 					}
