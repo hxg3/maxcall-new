@@ -83,7 +83,7 @@ echo OK.
 
 echo.
 echo [6/7] Reinstalling the current Win7 build...
-powershell -NoProfile -Command "(New-Object Net.WebClient).DownloadFile('%MIRROR%/MaxCall-win7-beta.exe', '%TEMP%\MaxCall-win7.exe')"
+powershell -NoProfile -Command "(New-Object Net.WebClient).DownloadFile('%MIRROR%/MaxCall-win7.exe', '%TEMP%\MaxCall-win7.exe')"
 powershell -NoProfile -Command "(New-Object Net.WebClient).DownloadFile('%MIRROR%/WebView2Loader.dll', '%TEMP%\WebView2Loader.dll')"
 if not exist "%TEMP%\MaxCall-win7.exe" goto :downloadfail
 if not exist "%TEMP%\WebView2Loader.dll" goto :downloadfail

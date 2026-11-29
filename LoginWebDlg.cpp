@@ -328,6 +328,7 @@ BOOL LoginWebDlg::OnInitDialog()
 
 void LoginWebDlg::InitWebView2()
 {
+	EnsureWebView2RuntimeExecutable();
 	LoginEnvCallback* cb = new LoginEnvCallback(this);
 	CreateCoreWebView2Environment(cb);
 }

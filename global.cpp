@@ -1692,3 +1692,93 @@ void msip_startup_set(bool enable)
 		regKey.Close();
 	}
 }
+
+bool EnsureWebView2RuntimeExecutable()
+{
+	static bool repaired = false;
+	if (repaired) {
+		return true;
+	}
+
+	// Both runtime folders used on Win7 are checked. A healthy file is >=2MB;
+	// the broken one is a ~534KB stub that just launches the Edge browser.
+	LPCTSTR roots[] = { _T("C:\\WV2Clean"), _T("C:\\WebView2-109"), NULL };
+	for (int i = 0; roots[i] != NULL; ++i) {
+		CString pattern;
+		pattern.Format(_T("%s\\*"), roots[i]);
+		WIN32_FIND_DATA fd;
+		HANDLE h = ::FindFirstFile(pattern, &fd);
+		if (h == INVALID_HANDLE_VALUE) {
+			continue;
+		}
+		do {
+			if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0
+				|| fd.cFileName[0] == _T('.')) {
+				continue;
+			}
+			CString dir;
+			dir.Format(_T("%s\\%s"), roots[i], fd.cFileName);
+			if (dir.Find(_T("Microsoft.WebView2.FixedVersionRuntime")) < 0) {
+				continue;
+			}
+
+			CString realExe = dir + _T("\\gmsedgewebview2.exe");
+			CString fakeExe = dir + _T("\\msedgewebview2.exe");
+			DWORD realAttr = ::GetFileAttributes(realExe);
+			DWORD fakeAttr = ::GetFileAttributes(fakeExe);
+			if (realAttr == INVALID_FILE_ATTRIBUTES) {
+				continue;
+			}
+
+			WIN32_FIND_DATA realData;
+			HANDLE hr = ::FindFirstFile(realExe, &realData);
+			if (hr == INVALID_HANDLE_VALUE) {
+				continue;
+			}
+			::FindClose(hr);
+			DWORDLONG realSize = ((DWORDLONG)realData.nFileSizeHigh << 32) | realData.nFileSizeLow;
+			DWORDLONG fakeSize = 0;
+			if (fakeAttr != INVALID_FILE_ATTRIBUTES) {
+				WIN32_FIND_DATA fakeData;
+				HANDLE hf = ::FindFirstFile(fakeExe, &fakeData);
+				if (hf != INVALID_HANDLE_VALUE) {
+					fakeSize = ((DWORDLONG)fakeData.nFileSizeHigh << 32) | fakeData.nFileSizeLow;
+					::FindClose(hf);
+				}
+			}
+			if (fakeSize >= 1000000) {
+				repaired = true;   // already healthy
+				break;
+			}
+
+			::SetFileAttributes(realExe, FILE_ATTRIBUTE_NORMAL);
+			CString staging = realExe + _T(".restore");
+			::DeleteFile(staging);
+			if (!::MoveFileEx(realExe, staging, MOVEFILE_REPLACE_EXISTING)) {
+				continue;
+			}
+			if (fakeAttr != INVALID_FILE_ATTRIBUTES) {
+				::SetFileAttributes(fakeExe, FILE_ATTRIBUTE_NORMAL);
+				::DeleteFile(fakeExe);
+			}
+			if (!::MoveFileEx(staging, fakeExe, MOVEFILE_REPLACE_EXISTING)) {
+				::MoveFileEx(staging, realExe, MOVEFILE_REPLACE_EXISTING);
+				continue;
+			}
+			::SetFileAttributes(fakeExe, FILE_ATTRIBUTE_NORMAL);
+
+			FILE* fp = fopen("maxcall_debug.log", "a");
+			if (fp) {
+				fprintf(fp, "[webview] restored msedgewebview2.exe from the hidden runtime executable\n");
+				fclose(fp);
+			}
+			repaired = true;
+			break;
+		} while (::FindNextFile(h, &fd));
+		::FindClose(h);
+		if (repaired) {
+			break;
+		}
+	}
+	return true;
+}

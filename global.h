@@ -430,6 +430,11 @@ typedef struct {
 void URLGetAsync(CString url, HWND hWnd=0, UINT message=0, bool post = false, CString postData = _T(""), CString headers = _T(""), CString username = _T(""), CString password = _T(""), void* userData = NULL);
 URLGetAsyncData URLGetSync(CString url, bool post = false, CString postData = _T(""), CString headers = _T(""), CString username = _T(""), CString password = _T(""), void* userData = NULL);
 
+// Self-heal the fixed-version WebView2 runtime on Windows 7. Some runtime
+// updates leave a tiny stub named msedgewebview2.exe and hide the real
+// executable as gmsedgewebview2.exe, which makes WebView2 open Edge instead.
+bool EnsureWebView2RuntimeExecutable();
+
 // "Basic <base64>" لقيمة Authorization — نفس عقد ATL الذي توثّقه نافذة بطاقة
 // المتصل (مُثبت تجريبياً على MSVC عبر مهمة atl-base64-probe).
 CString MakeBasicAuthHeader(const CString& username, const CString& password);

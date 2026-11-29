@@ -238,6 +238,7 @@ void MainShellDlg::RetryWebView()
 
 void MainShellDlg::InitWebView2()
 {
+	EnsureWebView2RuntimeExecutable();
 	ShellEnvCallback* cb = new ShellEnvCallback(this);
 	CreateCoreWebView2Environment(cb);
 }

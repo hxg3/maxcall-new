@@ -230,6 +230,7 @@ void CrmPopupDlg::RetryWebView()
 
 void CrmPopupDlg::InitWebView2()
 {
+	EnsureWebView2RuntimeExecutable();
 	EnvCallback* cb = new EnvCallback(this);
 	CreateCoreWebView2Environment(cb);
 }
