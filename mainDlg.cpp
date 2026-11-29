@@ -232,6 +232,9 @@ static void on_call_state(pjsua_call_id call_id, pjsip_event *e)
 		msip_call_unhold(call_info);
 		break;
 	case PJSIP_INV_STATE_CONFIRMED:
+		// Local ringback may have moved the shared sound device to the ring
+		// speaker. The conversation must always come back to the call device.
+		msip_set_sound_device(msip_audio_output, true);
 		if (accountSettings.autoRecording) {
 			msip_call_recording_start(user_data, call_info);
 		}
@@ -4650,6 +4653,9 @@ LRESULT CmainDlg::onPlayerPlay(WPARAM wParam, LPARAM lParam)
 LRESULT CmainDlg::onPlayerStop(WPARAM wParam, LPARAM lParam)
 {
 	PlayerStop();
+	if (messagesDlg && messagesDlg->GetCallsCount()) {
+		msip_set_sound_device(msip_audio_output, true);
+	}
 	if (autoAnswerPlayCallId != PJSUA_INVALID_ID) {
 		AutoAnswer(autoAnswerPlayCallId, true);
 		autoAnswerPlayCallId = PJSUA_INVALID_ID;
