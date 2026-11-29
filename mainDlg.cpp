@@ -3198,6 +3198,10 @@ void CmainDlg::PJCreateRaw()
 
 	// Start pjsua
 	status = pjsua_start();
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) { fprintf(f, "[init] pjsua start status=%d\n", status); fclose(f); }
+	}
 
 	if (status != PJ_SUCCESS) {
 		pjsua_destroy();
@@ -3212,6 +3216,10 @@ void CmainDlg::PJCreateRaw()
 	UpdateSoundDevicesIds();
 
 	PJAudioCodecs();
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) { fprintf(f, "[init] codecs ready\n"); fclose(f); }
+	}
 #ifdef _GLOBAL_VIDEO
 	PJVideoCodecs();
 #endif
@@ -3271,6 +3279,11 @@ void CmainDlg::PJCreateRaw()
 			cfg.port = 0;
 			pjsua_transport_create(PJSIP_TRANSPORT_TLS, &cfg, &transport_tls);
 		}
+
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) { fprintf(f, "[init] transports ready\n"); fclose(f); }
+	}
 
 	if (accountSettings.usersDirectory.Find(_T("%s")) == -1 && accountSettings.usersDirectory.Find(_T("{")) == -1) {
 		UsersDirectoryLoad();
@@ -3505,13 +3518,8 @@ void CmainDlg::UpdateSoundDevicesIds()
 
 	FILE* fp = fopen("maxcall_debug.log", "a");
 	if (fp) {
-		fprintf(fp, "[audio] devices: %u, output=%d, ring=%d (auto ring=%d)\n",
-			count, msip_audio_output, msip_audio_ring, autoRing ? 1 : 0);
-		for (unsigned i = 0; i < count; i++) {
-			fprintf(fp, "[audio] %u: %s (out=%d in=%d)\n", i,
-				(LPCSTR)CStringA(MSIP::PjStrToWideChar(aud_dev_info[i].name)),
-				aud_dev_info[i].output_count, aud_dev_info[i].input_count);
-		}
+		fprintf(fp, "[init] audio devices=%u output=%d ring=%d\n",
+			count, msip_audio_output, msip_audio_ring);
 		fclose(fp);
 	}
 }
