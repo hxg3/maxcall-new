@@ -1564,7 +1564,9 @@ function _wireUI() {
   const doTransfer = () => {
     const target = transferInput?.value.trim() || '';
     if (!target) return;
-    MaxCallBridge.transfer(undefined, target);
+    // Every transfer goes through the server-managed slot: if nobody answers,
+    // the caller is rung back to this agent instead of being lost.
+    MaxCallBridge.transferMany(undefined, [target]);
     transferInput.value = '';
   };
   document.getElementById('btnTransfer')?.addEventListener('click', doTransfer);

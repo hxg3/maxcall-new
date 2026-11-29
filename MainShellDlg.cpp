@@ -546,7 +546,7 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 			}
 		}
 		if (targets.IsEmpty()) {
-			PushMessage(_T("Transfer"), _T("Select at least one available agent"));
+			PushMessage(_T("Transfer"), _T("Enter a valid transfer destination"));
 			return;
 		}
 

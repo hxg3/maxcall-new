@@ -1181,16 +1181,67 @@ CString ResolveHostToIpv4(const CString& url)
 	return url.Left(hostAt) + address + url.Mid(hostEnd);
 }
 
+// RtlGetVersion reports the real OS version even when GetVersionEx is
+// virtualized by a compatibility manifest/shim (the reason a Win7 box was once
+// mistaken for Win10 and handed the incompatible MaxCall.exe).
+typedef struct tagRawOsVersionInfo {
+	DWORD dwOSVersionInfoSize;
+	DWORD dwMajorVersion;
+	DWORD dwMinorVersion;
+	DWORD dwBuildNumber;
+	DWORD dwPlatformId;
+	WCHAR szCSDVersion[128];
+} RAW_OSVERSIONINFO;
+typedef LONG(WINAPI *PFN_RTL_GET_VERSION)(RAW_OSVERSIONINFO*);
+
 static bool IsWin7OrOlder()
 {
+	HMODULE ntdll = ::GetModuleHandle(_T("ntdll.dll"));
+	if (ntdll) {
+		PFN_RTL_GET_VERSION rtl = (PFN_RTL_GET_VERSION)::GetProcAddress(ntdll, "RtlGetVersion");
+		if (rtl) {
+			RAW_OSVERSIONINFO info;
+			ZeroMemory(&info, sizeof(info));
+			info.dwOSVersionInfoSize = sizeof(info);
+			if (rtl(&info) == 0) {
+				CString diag;
+				diag.Format(_T("real OS version %d.%d (RtlGetVersion)"),
+					info.dwMajorVersion, info.dwMinorVersion);
+				HttpDiag(diag);
+				return info.dwMajorVersion < 6
+					|| (info.dwMajorVersion == 6 && info.dwMinorVersion < 2);
+			}
+		}
+	}
+
+	// Cross-check with the registry ProductName before trusting anything else.
+	HKEY key = NULL;
+	if (::RegOpenKeyEx(HKEY_LOCAL_MACHINE,
+			_T("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"), 0, KEY_READ, &key) == ERROR_SUCCESS) {
+		TCHAR product[256] = { 0 };
+		DWORD size = sizeof(product);
+		if (::RegQueryValueEx(key, _T("ProductName"), NULL, NULL,
+				(LPBYTE)product, &size) == ERROR_SUCCESS) {
+			if (_tcsstr(product, _T("Windows 7")) || _tcsstr(product, _T("Windows Vista"))
+				|| _tcsstr(product, _T("Windows XP"))) {
+				::RegCloseKey(key);
+				HttpDiag(_T("real OS identified as Windows 7 or older (ProductName)"));
+				return true;
+			}
+		}
+		::RegCloseKey(key);
+	}
+
 	OSVERSIONINFOEX osvi;
 	ZeroMemory(&osvi, sizeof(osvi));
 	osvi.dwOSVersionInfoSize = sizeof(osvi);
-	if (!GetVersionEx((OSVERSIONINFO*)&osvi)) {
-		return false;
+	if (::GetVersionEx((OSVERSIONINFO*)&osvi)) {
+		return osvi.dwMajorVersion < 6
+			|| (osvi.dwMajorVersion == 6 && osvi.dwMinorVersion < 2);
 	}
-	return osvi.dwMajorVersion < 6
-		|| (osvi.dwMajorVersion == 6 && osvi.dwMinorVersion < 2);
+	// Fail closed: never hand a possibly incompatible standard build to an
+	// unknown/old system. A missing Win7 payload now rejects the update below.
+	return true;
 }
 
 bool FetchManifest(EUpdateChannel channel, SManifest& manifest, CString& error)
@@ -1276,9 +1327,15 @@ bool FetchManifest(EUpdateChannel channel, SManifest& manifest, CString& error)
 	// One signed manifest, two payloads. On Windows 7 the standard build cannot
 	// even load (WebView2LoaderStatic imports EventSetInformation from
 	// ADVAPI32), so select the alternate binary and its matching checksum.
-	// GetVersionEx without a compatibility manifest reports 6.1 on Win7 and
-	// 6.2+ on newer systems, which is exactly the boundary we need here.
-	if (IsWin7OrOlder() && !m.win7_sha256.IsEmpty()) {
+	// Detection uses RtlGetVersion/ProductName, never the virtualized
+	// GetVersionEx value alone.
+	bool win7 = IsWin7OrOlder();
+	if (win7) {
+		if (m.win7_sha256.IsEmpty() || m.win7_size <= 0) {
+			error = _T("This Windows 7 device requires a signed Win7 build, but the update manifest does not include one. The update was rejected.");
+			HttpDiag(_T("win7 mode rejected: the manifest has no Win7 payload"));
+			return false;
+		}
 		m.url.Replace(_T("MaxCall.exe"), _T("MaxCall-win7.exe"));
 		m.sha256 = m.win7_sha256;
 		m.size = m.win7_size;
@@ -1305,7 +1362,6 @@ bool FetchManifest(EUpdateChannel channel, SManifest& manifest, CString& error)
 			// One payload file cannot serve both channels: the beta and stable
 			// manifests point at different builds with different hashes, so each
 			// channel gets its own file on the mirror.
-			bool win7 = IsWin7OrOlder() && !m.win7_sha256.IsEmpty();
 			CString payload;
 			if (win7) {
 				payload = (channel == ChannelBeta)
@@ -1320,6 +1376,14 @@ bool FetchManifest(EUpdateChannel channel, SManifest& manifest, CString& error)
 			HttpDiag(_T("mirror mode: payload from ") + swapped);
 			m.url = swapped;
 		}
+	}
+
+	// Last line of defence: a Win7 client must never apply a standard payload,
+	// whatever path above produced the URL.
+	if (win7 && m.url.Find(_T("win7")) < 0) {
+		error = _T("The selected update payload is not compatible with Windows 7. The update was rejected.");
+		HttpDiag(_T("win7 mode rejected: payload is not the Win7 build"));
+		return false;
 	}
 
 	manifest = m;
