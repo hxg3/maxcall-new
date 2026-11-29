@@ -243,6 +243,26 @@ BOOL CmicrosipApp::InitInstance()
 		return FALSE;
 	}
 
+	// Headless dump of the PJSIP sound devices with their indices. Lets the
+	// agent on a remote PC report the exact names MaxCall sees, without a UI.
+	if (_tcsstr(theApp.m_lpCmdLine, _T("--diag-audio")) != NULL) {
+		CmainDlg* diagDlg = new CmainDlg;
+		diagDlg->PJCreate();
+		unsigned count = PJMEDIA_AUD_MAX_DEVS;
+		pjmedia_aud_dev_info devs[PJMEDIA_AUD_MAX_DEVS];
+		pj_status_t st = pjsua_enum_aud_devs(devs, &count);
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) {
+			fprintf(f, "[diag-audio] status=%d count=%u\n", (int)st, count);
+			for (unsigned i = 0; i < count; ++i) {
+				fprintf(f, "[diag-audio] %u name=%s in=%u out=%u\n",
+					i, devs[i].name, devs[i].input_count, devs[i].output_count);
+			}
+			fclose(f);
+		}
+		return FALSE;
+	}
+
 	// Headless check of the group-transfer POST: same URL, headers and form
 	// encoding the shell uses, so the runner can prove the C++ half end to end.
 	if (_tcsstr(theApp.m_lpCmdLine, _T("--diag-xfer")) != NULL) {
