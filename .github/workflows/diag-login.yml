@@ -24,15 +24,25 @@ jobs:
             $log = Join-Path $dir "maxcall_debug.log"
             if (Test-Path $log) { Remove-Item $log -Force }
             Start-Process -FilePath (Join-Path $dir "MaxCall.exe") -WorkingDirectory $dir | Out-Null
-            Start-Sleep -Seconds 8
 
             Add-Type -AssemblyName UIAutomationClient
             Add-Type -AssemblyName UIAutomationTypes
-            $p = Get-Process -Name MaxCall -ErrorAction Stop | Select-Object -First 1
-            $result.steps.before = @{ id = $p.Id; title = $p.MainWindowTitle }
-            $hwnd = $p.MainWindowHandle
-            if ($hwnd -eq 0) { throw "no login window handle" }
-            $win = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
+            $win = $null
+            for ($try = 0; $try -lt 15; $try++) {
+              Start-Sleep -Seconds 2
+              $p = Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Select-Object -First 1
+              if (-not $p) { continue }
+              $pidCond = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p.Id)
+              $wins = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                [System.Windows.Automation.TreeScope]::Children, $pidCond)
+              foreach ($w in $wins) {
+                if ($w.Current.Name -match "MaxCall") { $win = $w; break }
+              }
+              if ($win) { break }
+            }
+            $result.steps.before = @{ id = $p.Id; title = $p.MainWindowTitle; hwnd = $p.MainWindowHandle; found = [bool]$win }
+            if (-not $win) { throw "no login window found" }
 
             $editCond = New-Object System.Windows.Automation.PropertyCondition(
               [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
