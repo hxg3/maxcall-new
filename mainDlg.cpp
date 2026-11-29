@@ -3446,28 +3446,37 @@ void CmainDlg::PJVideoCodecs()
 }
 #endif
 
-static bool IsUsbHeadsetDevice(const CString& name)
+// Case-insensitive ASCII scan directly on PJSIP's device name. No CString
+// temporaries or locale conversions are involved: this runs right after
+// pjsua_start(), where a device-name edge case must never take down the app.
+static bool PjNameContains(const pj_str_t& name, const char* needle)
 {
-	CString lower = name;
-	lower.MakeLower();
-	static const LPCTSTR marks[] = {
-		_T("usb"), _T("headset"), _T("headphone"), _T("earphone"),
-		_T("buds"), _T("jabra"), _T("plantronics"), _T("logitech"), NULL
-	};
-	for (int i = 0; marks[i] != NULL; ++i) {
-		if (lower.Find(marks[i]) != -1) {
-			return true;
+	int n = (int)strlen(needle);
+	if (n <= 0 || name.ptr == NULL || name.slen < (pj_ssize_t)n) {
+		return false;
+	}
+	for (pj_ssize_t i = 0; i + n <= name.slen; ++i) {
+		bool match = true;
+		for (int j = 0; j < n; ++j) {
+			char c = name.ptr[i + j];
+			if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+			if (c != needle[j]) { match = false; break; }
 		}
+		if (match) return true;
 	}
 	return false;
 }
 
-static bool IsGenericSoundMapper(const CString& name)
+static bool PjNameIsUsbHeadset(const pj_str_t& name)
 {
-	CString lower = name;
-	lower.MakeLower();
-	return lower.Find(_T("sound mapper")) != -1 || lower.Find(_T("primary sound")) != -1
-		|| lower.Find(_T("mapper")) != -1;
+	static const char* marks[] = {
+		"usb", "headset", "headphone", "earphone", "buds",
+		"jabra", "plantronics", "logitech", NULL
+	};
+	for (int i = 0; marks[i] != NULL; ++i) {
+		if (PjNameContains(name, marks[i])) return true;
+	}
+	return false;
 }
 
 void CmainDlg::UpdateSoundDevicesIds()
@@ -3477,9 +3486,7 @@ void CmainDlg::UpdateSoundDevicesIds()
 	msip_audio_ring = -2;
 	CString audioOutputDevice = accountSettings.audioOutputDevice;
 	CString audioInputDevice = accountSettings.audioInputDevice;
-	bool autoOutput = audioOutputDevice.IsEmpty();
 	bool autoRing = accountSettings.audioRingDevice.IsEmpty();
-	int firstUsbOutput = -1;
 	int firstSpeakerOutput = -1;
 	unsigned count = PJMEDIA_AUD_MAX_DEVS;
 	pjmedia_aud_dev_info aud_dev_info[PJMEDIA_AUD_MAX_DEVS];
@@ -3497,21 +3504,16 @@ void CmainDlg::UpdateSoundDevicesIds()
 			if (!accountSettings.audioRingDevice.Compare(audDevName)) {
 				msip_audio_ring = i;
 			}
-			if (!IsGenericSoundMapper(audDevName)) {
-				if (IsUsbHeadsetDevice(audDevName)) {
-					if (firstUsbOutput < 0) firstUsbOutput = i;
-				}
-				else if (firstSpeakerOutput < 0) {
-					firstSpeakerOutput = i;
-				}
+			if (!PjNameContains(aud_dev_info[i].name, "mapper")
+				&& !PjNameContains(aud_dev_info[i].name, "primary sound")
+				&& !PjNameIsUsbHeadset(aud_dev_info[i].name)
+				&& firstSpeakerOutput < 0) {
+				firstSpeakerOutput = i;
 			}
 		}
 	}
-	// Calls use the USB headset; ringing uses the PC speaker when one exists.
-	// With no separate speaker both stay on the headset (or the default device).
-	if (autoOutput && firstUsbOutput >= 0) {
-		msip_audio_output = firstUsbOutput;
-	}
+	// Ringing uses the PC speaker when one exists. Call audio is left exactly
+	// as configured/default - the USB headset already appears there naturally.
 	if (autoRing) {
 		msip_audio_ring = firstSpeakerOutput >= 0 ? firstSpeakerOutput : msip_audio_output;
 	}

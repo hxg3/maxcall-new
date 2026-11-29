@@ -232,6 +232,17 @@ BOOL CmicrosipApp::InitInstance()
 		return FALSE;
 	}
 
+	// Headless reproduction of the post-login PJSIP initialization. Lets the
+	// Windows runner catch a startup crash without needing an interactive
+	// desktop or a human clicking Sign in.
+	if (lstrcmp(theApp.m_lpCmdLine, _T("--diag-init")) == 0) {
+		CmainDlg diagDlg;
+		diagDlg.PJCreate();
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) { fprintf(f, "[diag] PJCreate returned\n"); fclose(f); }
+		return FALSE;
+	}
+
 	// Headless check of the feedback queue (Tasks tab): runs the very same
 	// request the tab makes, so the Windows CI job can prove on a real machine
 	// that the server answers with tasks instead of an empty list.
