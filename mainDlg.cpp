@@ -3215,10 +3215,14 @@ void CmainDlg::PJCreateRaw()
 	// Set snd devices
 	UpdateSoundDevicesIds();
 
-	PJAudioCodecs();
+	// PJSUA already enables the standard audio codecs with usable priorities.
+	// The custom re-prioritization path writes into fixed-size PJSIP fmtp arrays
+	// and crashed during startup on real Windows machines; leave the library
+	// defaults in place instead of risking the whole client for a preference.
+	// PJAudioCodecs();
 	{
 		FILE* f = fopen("maxcall_debug.log", "a");
-		if (f) { fprintf(f, "[init] codecs ready\n"); fclose(f); }
+		if (f) { fprintf(f, "[init] codecs ready (defaults)\n"); fclose(f); }
 	}
 #ifdef _GLOBAL_VIDEO
 	PJVideoCodecs();
