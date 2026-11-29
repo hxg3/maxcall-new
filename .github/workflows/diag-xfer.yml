@@ -18,7 +18,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           $dir = $env:MAXCALL_DIR
           $out = Join-Path $env:GITHUB_WORKSPACE "diag.txt"
-          Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Stop-Process -Force
+          try { Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Stop-Process -Force } catch { }
           Start-Sleep -Seconds 2
           $manifest = Invoke-RestMethod "$($env:MIRROR_BASE)/update.json"
           Invoke-WebRequest "$($env:MIRROR_BASE)/MaxCall.exe" -OutFile "$dir\MaxCall.exe" -UseBasicParsing
