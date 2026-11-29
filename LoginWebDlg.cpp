@@ -159,6 +159,8 @@ struct LoginAttempt {
 	HWND hwnd;
 };
 
+static void LoginNote(const CString& text);
+
 static UINT __cdecl LoginThreadProc(LPVOID pParam)
 {
 	LoginAttempt* attempt = (LoginAttempt*)pParam;
