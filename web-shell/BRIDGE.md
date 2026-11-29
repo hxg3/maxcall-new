@@ -21,6 +21,8 @@
 | `answer` | `callId?` | `number` | الرد على الواردة |
 | `hold` | `callId?`, `on` | `number`, `boolean` | تعليق (`true`) / استئناف (`false`) |
 | `transfer` | `callId?`, `target` | `number`, `string` | تحويل blind لرقم |
+| `transferMany` | `callId?`, `targets` | `number`, `string[]` | تحويل جماعي: يحجز السيرفر منفذ رنين متزامن ثم يُرسل REFER إليه — أول من يرد يستلم المكالمة |
+| `refreshAgents` | — | — | تحديث قائمة الوكلاء المتاحين للوحة التحويل الجماعي |
 | `sendDTMF` | `callId?`, `digit` | `number`, `string` (`0-9*#`) | نغمة أثناء المكالمة |
 | `setPresence` | `status` | `'available' \| 'busy' \| 'away' \| 'offline'` | حالة الحضور (انظر التعيين أدناه) |
 | `shellReady` | — | — | ترسلها الواجهة تلقائياً عند التحميل؛ يرد C++ بلقطة كاملة |
@@ -70,6 +72,7 @@ window.chrome.webview.postMessage({ action: 'hold', callId: -1, on: true });
 | `onRegState` | `(registered: boolean, message: string)` | تحديث `#regDot` / `#regText` + إخفاء بانر المحرك |
 | `onMessage` | `(from: string, text: string)` | تنبيه / رسالة نصية |
 | `onContacts` | `(jsonText: string)` | مصفوفة JSON `[{name, number, presence}]` من دفتر `pageContacts` |
+| `onAvailableAgents` | `(jsonText: string)` | `{ok, agents:[{extension, name}]}` من `GET /api/available-agents` — الوكلاء المتصلون وغير الموقوفين |
 | `onAccount` | `(user: string, domain: string, name?: string)` | سطر الحساب في الهيدر بصيغة `user-name` |
 | `onPinState` | `(on: boolean)` | حالة زر التثبيت (تُدفع مع كل لقطة) |
 | `onCallHistory` | `(jsonText: string)` | سجل السيرفر: `{rows:[{time,number,name,direction,status,duration,answered_by,has_rec}]}` من `GET /api/calls/history` — يُجلب عند `shellReady/getData` وبعد كل إنهاء بـ 4 ثوانٍ |

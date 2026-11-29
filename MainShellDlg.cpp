@@ -185,6 +185,8 @@ BEGIN_MESSAGE_MAP(MainShellDlg, CBaseDialog)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_MY, &MainShellDlg::OnShellFeedbackMy)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_ACTION, &MainShellDlg::OnShellFeedbackAction)
 	ON_MESSAGE(WM_SHELL_CALLER_INFO, &MainShellDlg::OnShellCallerInfo)
+	ON_MESSAGE(WM_SHELL_AGENTS_RESULT, &MainShellDlg::OnShellAgents)
+	ON_MESSAGE(WM_SHELL_XFER_SLOT_RESULT, &MainShellDlg::OnShellXferSlot)
 END_MESSAGE_MAP()
 
 // The version belongs on screen: beta and stable builds sit side by side during
@@ -360,6 +362,26 @@ pjsua_call_id MainShellDlg::ResolveCallId(int requested)
 	return PJSUA_INVALID_ID;
 }
 
+static CString CallRemoteDigits(pjsua_call_id id)
+{
+	CString digits;
+	pjsua_call_info info;
+	if (pjsua_call_get_info(id, &info) != PJ_SUCCESS) {
+		return digits;
+	}
+	CString remote = MSIP::PjToStr(&info.remote_info, TRUE);
+	SIPURI sipuri;
+	MSIP::ParseSIPURI(remote, &sipuri);
+	CString number = !sipuri.user.IsEmpty() ? sipuri.user : sipuri.domain;
+	for (int i = 0; i < number.GetLength(); ++i) {
+		TCHAR ch = number[i];
+		if (ch >= _T('0') && ch <= _T('9')) {
+			digits += ch;
+		}
+	}
+	return digits.GetLength() >= 4 ? digits : _T("");
+}
+
 void MainShellDlg::ProcessShellMessage(CString& message)
 {
 	if (!mainDlg || !IsWindow(mainDlg->m_hWnd)) {
@@ -382,6 +404,7 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		PushContacts();
 		PushAccount();
 		FetchHistory();
+		FetchAvailableAgents();
 		// عدد المهام على تبويب تاسك — يُجلب مع اللقطة ليظهر العداد فور
 		// إقلاع التطبيق بلا فتح التبويب.
 		FetchFeedbackQueue();
@@ -492,39 +515,60 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 			PushMessage(_T("Transfer"), _T("Enter a number to transfer to"));
 			return;
 		}
-
-		// Build the REFER destination exactly like an outbound call does. The old
-		// code used FormatNumber's simple URI (no transport suffix) and silently
-		// discarded the PJSIP result, which made external transfers look dead.
-		CString commands;
-		CString formatted = FormatNumber(target, &commands);
-		int scheme = formatted.Find(_T("sip:"));
-		int at = formatted.Find(_T('@'));
-		if (scheme != -1 && at == scheme + 4) {
-			// A dialPlan that did not match empties the number; never send sip:@domain.
-			formatted = target;
+		DoTransfer(id, target, false);
+		return;
+	}
+	if (action == _T("refreshAgents")) {
+		FetchAvailableAgents();
+		return;
+	}
+	if (action == _T("transferMany")) {
+		pjsua_call_id id = ResolveCallId(JsInt(root["callId"], -1));
+		if (id == PJSUA_INVALID_ID) {
+			PushMessage(_T("Transfer"), _T("No active call to transfer"));
+			return;
 		}
-		pjsua_acc_id acc_id = PJSUA_INVALID_ID;
-		pj_str_t pj_uri;
-		if (!SelectSIPAccount(formatted, acc_id, pj_uri)) {
-			PushMessage(_T("Transfer"), _T("No SIP account available for transfer"));
+		CString targets;
+		if (root.isMember("targets") && root["targets"].isArray()) {
+			for (unsigned i = 0; i < root["targets"].size(); ++i) {
+				CString ext = JsStringToCString(root["targets"][i]);
+				ext.Trim();
+				for (int c = 0; c < ext.GetLength(); ++c) {
+					if (ext[c] < _T('0') || ext[c] > _T('9')) {
+						ext.Empty();
+						break;
+					}
+				}
+				if (!ext.IsEmpty()) {
+					if (!targets.IsEmpty()) targets += _T(",");
+					targets += ext;
+				}
+			}
+		}
+		if (targets.IsEmpty()) {
+			PushMessage(_T("Transfer"), _T("Select at least one available agent"));
 			return;
 		}
 
-		pj_status_t status = pjsua_call_xfer(id, &pj_uri, NULL);
-		if (status == PJ_SUCCESS) {
-			CString message;
-			message.Format(_T("Transferring to %s..."), (LPCTSTR)target);
-			PushMessage(_T("Transfer"), message);
+		CString username = accountSettings.agentLoginName;
+		if (username.IsEmpty()) username = accountSettings.account.username;
+		CString password = accountSettings.account.password;
+		if (username.IsEmpty() || password.IsEmpty()) {
+			PushMessage(_T("Transfer"), _T("Agent credentials are missing"));
+			return;
 		}
-		else {
-			char error[PJ_ERR_MSG_SIZE];
-			pj_strerror(status, error, sizeof(error));
-			CString reason(error);
-			CString message;
-			message.Format(_T("Transfer failed: %s"), (LPCTSTR)reason);
-			PushMessage(_T("Transfer"), message);
-		}
+		CString origin = accountSettings.account.username;
+		origin.Trim();
+		CString caller = CallRemoteDigits(id);
+		CString postData;
+		postData.Format(_T("targets=%s&origin=%s&caller=%s"),
+			(LPCSTR)CT2A(targets, CP_UTF8), (LPCSTR)CT2A(origin, CP_UTF8),
+			(LPCSTR)CT2A(caller, CP_UTF8));
+		CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
+		URLGetAsync(_T("http://maxcall.local:3001/api/transfer/group"), m_hWnd,
+			WM_SHELL_XFER_SLOT_RESULT, true, postData, headers, _T(""), _T(""),
+			(void*)(INT_PTR)id);
+		PushMessage(_T("Transfer"), _T("Preparing group transfer..."));
 		return;
 	}
 	if (action == _T("sendDTMF")) {
@@ -612,6 +656,39 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 			url.Format(_T("http://maxcall.local:3001/api/feedback/task/%s/skip"), (LPCTSTR)taskId);
 		}
 		URLGetAsync(url, m_hWnd, WM_SHELL_FEEDBACK_ACTION, true, postData, headers);
+	}
+}
+
+void MainShellDlg::DoTransfer(pjsua_call_id id, const CString& target, bool skipTransform)
+{
+	// Build the REFER destination exactly like an outbound call does. Group
+	// transfer slots are already final PBX extensions, so they skip dialPlan
+	// rewriting; ordinary numbers keep the previous formatting.
+	CString commands;
+	CString formatted = FormatNumber(target, &commands, skipTransform);
+	int scheme = formatted.Find(_T("sip:"));
+	int at = formatted.Find(_T('@'));
+	if (scheme != -1 && at == scheme + 4) {
+		formatted = target;
+	}
+	pjsua_acc_id acc_id = PJSUA_INVALID_ID;
+	pj_str_t pj_uri;
+	if (!SelectSIPAccount(formatted, acc_id, pj_uri)) {
+		PushMessage(_T("Transfer"), _T("No SIP account available for transfer"));
+		return;
+	}
+	pj_status_t status = pjsua_call_xfer(id, &pj_uri, NULL);
+	if (status == PJ_SUCCESS) {
+		CString message;
+		message.Format(_T("Transferring to %s..."), (LPCTSTR)target);
+		PushMessage(_T("Transfer"), message);
+	}
+	else {
+		char error[PJ_ERR_MSG_SIZE];
+		pj_strerror(status, error, sizeof(error));
+		CString message;
+		message.Format(_T("Transfer failed: %s"), error);
+		PushMessage(_T("Transfer"), message);
 	}
 }
 
@@ -908,8 +985,82 @@ LRESULT MainShellDlg::OnShellHistory(WPARAM wParam, LPARAM lParam)
 	return 0;
 }
 
-void MainShellDlg::FetchFeedbackQueue(int offset)
+void MainShellDlg::FetchAvailableAgents()
 {
+	if (!IsWindow(m_hWnd)) {
+		return;
+	}
+	CString username = accountSettings.agentLoginName;
+	if (username.IsEmpty()) username = accountSettings.account.username;
+	CString password = accountSettings.account.password;
+	if (username.IsEmpty() || password.IsEmpty()) {
+		return;
+	}
+	CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
+	URLGetAsync(_T("http://maxcall.local:3001/api/available-agents"), m_hWnd,
+		WM_SHELL_AGENTS_RESULT, false, _T(""), headers);
+}
+
+LRESULT MainShellDlg::OnShellAgents(WPARAM wParam, LPARAM lParam)
+{
+	URLGetAsyncData* result = (URLGetAsyncData*)wParam;
+	CString json = _T("{\"ok\":false,\"agents\":[]}");
+	if (result && result->statusCode >= 200 && result->statusCode < 300 && !result->body.IsEmpty()) {
+		wchar_t* ucs2 = NULL;
+		Utf8DecodeCP((char*)(LPCSTR)result->body, CP_UTF8, &ucs2);
+		if (ucs2) {
+			json = CString(ucs2);
+			free(ucs2);
+		}
+	}
+	CString js;
+	js.Format(_T("onAvailableAgents('%s')"), EscapeJs(json));
+	ExecuteShellScript(js);
+	if (result) delete result;
+	return 0;
+}
+
+LRESULT MainShellDlg::OnShellXferSlot(WPARAM wParam, LPARAM lParam)
+{
+	URLGetAsyncData* result = (URLGetAsyncData*)wParam;
+	if (!result) {
+		return 0;
+	}
+	pjsua_call_id id = (pjsua_call_id)(INT_PTR)result->userData;
+	CString error = _T("Group transfer request failed");
+	bool done = false;
+	if (result->statusCode >= 200 && result->statusCode < 300 && !result->body.IsEmpty()) {
+		Json::Value root;
+		Json::Reader reader;
+		std::string utf8((LPCSTR)result->body);
+		if (reader.parse(utf8, root) && root["ok"].asBool()) {
+			CString target = JsStringToCString(root["target"]);
+			int count = root.isMember("count") ? root["count"].asInt() : 1;
+			if (!target.IsEmpty()) {
+				CString message;
+				message.Format(_T("Ringing %d agent%s..."), count, count == 1 ? _T("") : _T("s"));
+				PushMessage(_T("Transfer"), message);
+				DoTransfer(id, target, true);
+				done = true;
+			}
+		}
+		else if (root.isMember("error")) {
+			error = JsStringToCString(root["error"]);
+		}
+	}
+	else if (result->statusCode != 0) {
+		CString message;
+		message.Format(_T("Group transfer failed (HTTP %d)"), result->statusCode);
+		PushMessage(_T("Transfer"), message);
+		done = true;
+	}
+	if (!done) {
+		PushMessage(_T("Transfer"), error);
+	}
+	delete result;
+	return 0;
+}
+
 	if (!IsWindow(m_hWnd)) {
 		return;
 	}

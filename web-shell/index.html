@@ -127,6 +127,22 @@
             <button id="btnTransfer" title="Transfer" aria-label="Transfer" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-800 text-white active:scale-95">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>
             </button>
+            <button id="btnTransferGroup" title="Transfer to available agents" aria-label="Transfer to available agents" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white active:scale-95">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </button>
+          </div>
+          <div id="transferGroupPanel" class="mt-2 hidden rounded-xl border border-slate-200 bg-white p-2">
+            <div class="mb-1.5 flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-600">Available agents</span>
+              <button id="btnTransferGroupClose" type="button" title="Close" aria-label="Close" class="flex h-5 w-5 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3 w-3"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+            <div id="transferGroupList" class="max-h-40 space-y-1 overflow-y-auto"></div>
+            <div class="mt-2 flex items-center justify-between gap-2">
+              <span id="transferGroupCount" class="text-[11px] text-slate-500">0 selected</span>
+              <button id="btnTransferGroupSend" type="button" class="rounded-lg bg-teal-600 px-3 py-1 text-[11px] font-bold text-white active:scale-95">Transfer</button>
+            </div>
           </div>
         </div>
 

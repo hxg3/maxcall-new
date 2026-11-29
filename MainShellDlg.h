@@ -16,6 +16,8 @@ struct ICoreWebView2Environment;
 #define WM_SHELL_FEEDBACK_MY (WM_USER + 117)
 #define WM_SHELL_FEEDBACK_ACTION (WM_USER + 116)
 #define WM_SHELL_CALLER_INFO (WM_USER + 118)
+#define WM_SHELL_AGENTS_RESULT (WM_USER + 119)
+#define WM_SHELL_XFER_SLOT_RESULT (WM_USER + 120)
 
 // MainShellDlg — النافذة الرئيسية الحديثة (WebView2 Shell).
 // تستضيف web-shell/ المضمّنة (IDR_MAIN_SHELL_HTML) بملء العميل،
@@ -45,6 +47,7 @@ public:
 	void PushPinState(bool on);
 	void PushUpdateState(int state, const CString& version, int percent, const CString& message);
 	void FetchHistory();
+	void FetchAvailableAgents();
 	void FetchFeedbackQueue(int offset = 0);
 	void FetchFeedbackMy();
 	void PushSnapshot();
@@ -69,6 +72,8 @@ protected:
 	afx_msg LRESULT OnShellFeedbackMy(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellFeedbackAction(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellCallerInfo(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnShellAgents(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnShellXferSlot(WPARAM wParam, LPARAM lParam);
 	afx_msg void OnTimer(UINT_PTR nIDEvent);
 	DECLARE_MESSAGE_MAP()
 
@@ -91,6 +96,7 @@ private:
 	void ExecuteShellScript(const CString& js);
 	void ProcessShellMessage(CString& message);
 	pjsua_call_id ResolveCallId(int requested);
+	void DoTransfer(pjsua_call_id id, const CString& target, bool skipTransform);
 
 	static CString EscapeJs(const CString& input);
 	static CString JsStringToCString(const Json::Value& value);

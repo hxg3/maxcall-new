@@ -3417,6 +3417,30 @@ void CmainDlg::PJVideoCodecs()
 }
 #endif
 
+static bool IsUsbHeadsetDevice(const CString& name)
+{
+	CString lower = name;
+	lower.MakeLower();
+	static const LPCTSTR marks[] = {
+		_T("usb"), _T("headset"), _T("headphone"), _T("earphone"),
+		_T("buds"), _T("jabra"), _T("plantronics"), _T("logitech"), NULL
+	};
+	for (int i = 0; marks[i] != NULL; ++i) {
+		if (lower.Find(marks[i]) != -1) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool IsGenericSoundMapper(const CString& name)
+{
+	CString lower = name;
+	lower.MakeLower();
+	return lower.Find(_T("sound mapper")) != -1 || lower.Find(_T("primary sound")) != -1
+		|| lower.Find(_T("mapper")) != -1;
+}
+
 void CmainDlg::UpdateSoundDevicesIds()
 {
 	msip_audio_input = -1;
@@ -3424,6 +3448,10 @@ void CmainDlg::UpdateSoundDevicesIds()
 	msip_audio_ring = -2;
 	CString audioOutputDevice = accountSettings.audioOutputDevice;
 	CString audioInputDevice = accountSettings.audioInputDevice;
+	bool autoOutput = audioOutputDevice.IsEmpty();
+	bool autoRing = accountSettings.audioRingDevice.IsEmpty();
+	int firstUsbOutput = -1;
+	int firstSpeakerOutput = -1;
 	unsigned count = PJMEDIA_AUD_MAX_DEVS;
 	pjmedia_aud_dev_info aud_dev_info[PJMEDIA_AUD_MAX_DEVS];
 	pjsua_enum_aud_devs(aud_dev_info, &count);
@@ -3440,7 +3468,35 @@ void CmainDlg::UpdateSoundDevicesIds()
 			if (!accountSettings.audioRingDevice.Compare(audDevName)) {
 				msip_audio_ring = i;
 			}
+			if (!IsGenericSoundMapper(audDevName)) {
+				if (IsUsbHeadsetDevice(audDevName)) {
+					if (firstUsbOutput < 0) firstUsbOutput = i;
+				}
+				else if (firstSpeakerOutput < 0) {
+					firstSpeakerOutput = i;
+				}
+			}
 		}
+	}
+	// Calls use the USB headset; ringing uses the PC speaker when one exists.
+	// With no separate speaker both stay on the headset (or the default device).
+	if (autoOutput && firstUsbOutput >= 0) {
+		msip_audio_output = firstUsbOutput;
+	}
+	if (autoRing) {
+		msip_audio_ring = firstSpeakerOutput >= 0 ? firstSpeakerOutput : msip_audio_output;
+	}
+
+	FILE* fp = fopen("maxcall_debug.log", "a");
+	if (fp) {
+		fprintf(fp, "[audio] devices: %u, output=%d, ring=%d (auto ring=%d)\n",
+			count, msip_audio_output, msip_audio_ring, autoRing ? 1 : 0);
+		for (unsigned i = 0; i < count; i++) {
+			fprintf(fp, "[audio] %u: %s (out=%d in=%d)\n", i,
+				(LPCSTR)CStringA(MSIP::PjStrToWideChar(aud_dev_info[i].name)),
+				aud_dev_info[i].output_count, aud_dev_info[i].input_count);
+		}
+		fclose(fp);
 	}
 }
 
@@ -4532,7 +4588,9 @@ LRESULT CmainDlg::onPlayerPlay(WPARAM wParam, LPARAM lParam)
 					filename = _T("res\\ringing.wav");
 				}
 				noLoop = FALSE;
-				inCall = TRUE;
+				// Outbound ringback is audible like an incoming ring: route it to
+				// the PC speaker too. The second-call beep stays with the call.
+				inCall = wParam == MSIP_SOUND_RINGIN2 ? TRUE : FALSE;
 				break;
 			}
 		default:

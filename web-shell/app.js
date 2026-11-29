@@ -47,6 +47,14 @@ let _updateState = 0;
 let _updateDismissed = false;
 /** @type {Array<{name:string,number:string,presence:string}>} Cached contacts. */
 let _contacts = [];
+/** @type {Array<{extension:string,name:string}>} Online agents for group transfer. */
+let _availableAgents = [];
+/** @type {Set<string>} Selected agent extensions. */
+const _transferSelection = new Set();
+/** @type {string} This agent's own SIP extension. */
+let _selfExtension = '';
+/** Check icon for a selected agent row. */
+const AGENT_CHECK_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="h-3 w-3"><path d="m5 13 4 4L19 7"/></svg>';
 /** @type {Map<number,{number:string,name:string,direction:string,wasActive:boolean}>} Per-call tracking for log typing. */
 const _callMeta = new Map();
 /** @type {string} Last dialed number (marks direction=out on ended). */
@@ -129,6 +137,27 @@ const _HANGUP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
 
 const _CALL_SPINNER = '<span data-loading role="status" aria-label="Loading caller info" class="inline-block h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-brand"></span>';
 
+/** Paint the group-transfer picker from the latest server roster. */
+function _renderTransferAgents() {
+  const list = document.getElementById('transferGroupList');
+  if (!list) return;
+  const valid = new Set(_availableAgents.map((a) => a.extension));
+  Array.from(_transferSelection).forEach((ext) => { if (!valid.has(ext)) _transferSelection.delete(ext); });
+  const agents = _availableAgents.filter((a) => a.extension !== _selfExtension);
+  list.innerHTML = agents.map((a) => {
+    const on = _transferSelection.has(a.extension);
+    return '<button type="button" data-agent="' + _esc(a.extension) + '" class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left ' + (on ? 'bg-teal-50 ring-1 ring-teal-300' : 'hover:bg-slate-50') + '">' +
+      '<span class="flex min-w-0 items-center gap-2">' +
+        '<span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full ' + (on ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-400') + '">' + (on ? AGENT_CHECK_ICON : '') + '</span>' +
+        '<span class="truncate text-[11px] font-semibold text-slate-700">' + _esc(a.name || a.extension) + '</span>' +
+      '</span>' +
+      '<span class="shrink-0 text-[11px] text-slate-500" dir="ltr">' + _esc(a.extension) + '</span>' +
+    '</button>';
+  }).join('') || '<p class="py-2 text-center text-[11px] text-slate-400">No available agents</p>';
+  const count = document.getElementById('transferGroupCount');
+  if (count) count.textContent = _transferSelection.size + ' selected';
+}
+
 /** Paint one bar; `snoozed` is the compact strip that restoring reveals. */
 function _renderIncomingBar(bar, meta) {
   const num = String(meta.number || '');
@@ -151,6 +180,7 @@ function _renderIncomingBar(bar, meta) {
     '<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">' +
       '<span class="flex h-7 w-7 shrink-0 animate-pulse items-center justify-center rounded-full bg-brand text-white">' + _PHONE_SVG + '</span>' +
       (displayName ? '<span class="max-w-[46%] truncate text-[11px] font-semibold text-slate-700" dir="ltr" data-name>' + _esc(displayName) + '</span>' : '<span data-name></span>') +
+      (nm && /^xfer/i.test(nm) && nm !== displayName ? '<span class="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">' + _esc(nm) + '</span>' : '') +
       '<span class="shrink-0 text-[11px] text-slate-500" dir="ltr" data-number>' + _esc(num) + '</span>' +
       (meta.infoPending ? _CALL_SPINNER : '') +
       '<span class="flex shrink-0 flex-wrap gap-1" data-info>' + _incomingChips(meta.info) + '</span>' +
@@ -308,6 +338,14 @@ const MaxCallBridge = {
   transfer(callId, target) {
     _postToNative({ action: 'transfer', callId: callId ?? _currentCallId, target: String(target || '').trim() });
   },
+
+  /** Ask the server for a short-lived simultaneous-ring slot, then REFER there. */
+  transferMany(callId, targets) {
+    _postToNative({ action: 'transferMany', callId: callId ?? _currentCallId, targets: targets.map(String) });
+  },
+
+  /** Refresh the roster used by the group-transfer picker. */
+  refreshAgents() { _postToNative({ action: 'refreshAgents' }); },
 
   /**
    * Send a DTMF digit on a call.
@@ -523,6 +561,8 @@ const MaxCallBridge = {
         _inCall = false;
         _stopTimer();
         bar?.classList.add('hidden');
+        document.getElementById('transferGroupPanel')?.classList.add('hidden');
+        _transferSelection.clear();
         _hideOutgoing();
         _currentCallId = -1;
         _lastDialed = '';
@@ -617,6 +657,17 @@ const MaxCallBridge = {
     _emit('contacts', { contacts: _contacts });
   },
 
+  /** Roster of online agents for the group-transfer picker. */
+  onAvailableAgents(jsonText) {
+    let payload = null;
+    try { payload = JSON.parse(String(jsonText || '{}')); } catch { payload = {}; }
+    _availableAgents = Array.isArray(payload.agents) ? payload.agents
+      .map((a) => ({ extension: String(a && a.extension || ''), name: String(a && a.name || '') }))
+      .filter((a) => /^\d{3,4}$/.test(a.extension)) : [];
+    _renderTransferAgents();
+    _emit('available-agents', { agents: _availableAgents });
+  },
+
   /**
    * Account identity.
    * @param {string} user SIP user.
@@ -626,8 +677,9 @@ const MaxCallBridge = {
    */
   onAccount(user, domain, name) {
     const el = document.getElementById('accountLine');
+    const raw = String(user || '').split('@')[0];
+    _selfExtension = /^\d{3,4}$/.test(raw) ? raw : '';
     if (el) {
-      const raw = String(user || '').split('@')[0];
       const disp = String(name || raw || '');
       el.textContent = raw ? raw + '-' + (disp || raw) : 'not signed in';
     }
@@ -1154,6 +1206,30 @@ function _wireUI() {
       e.preventDefault();
       doTransfer();
     }
+  });
+
+  const groupPanel = document.getElementById('transferGroupPanel');
+  document.getElementById('btnTransferGroup')?.addEventListener('click', () => {
+    if (!groupPanel) return;
+    const open = groupPanel.classList.contains('hidden');
+    groupPanel.classList.toggle('hidden', !open);
+    if (open) MaxCallBridge.refreshAgents();
+  });
+  document.getElementById('btnTransferGroupClose')?.addEventListener('click', () => groupPanel?.classList.add('hidden'));
+  document.getElementById('transferGroupList')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-agent]');
+    if (!btn) return;
+    const ext = btn.getAttribute('data-agent');
+    if (_transferSelection.has(ext)) _transferSelection.delete(ext);
+    else _transferSelection.add(ext);
+    _renderTransferAgents();
+  });
+  document.getElementById('btnTransferGroupSend')?.addEventListener('click', () => {
+    if (!_transferSelection.size) return;
+    MaxCallBridge.transferMany(undefined, Array.from(_transferSelection));
+    groupPanel?.classList.add('hidden');
+    _transferSelection.clear();
+    _renderTransferAgents();
   });
 
   // One listener for every incoming bar — each button carries its own call id.
