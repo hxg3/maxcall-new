@@ -235,7 +235,7 @@ BOOL CmicrosipApp::InitInstance()
 	// Headless reproduction of the post-login PJSIP initialization. Lets the
 	// Windows runner catch a startup crash without needing an interactive
 	// desktop or a human clicking Sign in.
-	if (lstrcmp(theApp.m_lpCmdLine, _T("--diag-init")) == 0) {
+	if (_tcsstr(theApp.m_lpCmdLine, _T("--diag-init")) != NULL) {
 		CmainDlg diagDlg;
 		diagDlg.PJCreate();
 		FILE* f = fopen("maxcall_debug.log", "a");
