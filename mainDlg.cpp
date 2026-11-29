@@ -3449,16 +3449,16 @@ void CmainDlg::PJVideoCodecs()
 // Case-insensitive ASCII scan directly on PJSIP's device name. No CString
 // temporaries or locale conversions are involved: this runs right after
 // pjsua_start(), where a device-name edge case must never take down the app.
-static bool PjNameContains(const pj_str_t& name, const char* needle)
+static bool PjNameContains(const char* name, const char* needle)
 {
+	if (name == NULL) return false;
 	int n = (int)strlen(needle);
-	if (n <= 0 || name.ptr == NULL || name.slen < (pj_ssize_t)n) {
-		return false;
-	}
-	for (pj_ssize_t i = 0; i + n <= name.slen; ++i) {
+	int len = (int)strlen(name);
+	if (n <= 0 || len < n) return false;
+	for (int i = 0; i + n <= len; ++i) {
 		bool match = true;
 		for (int j = 0; j < n; ++j) {
-			char c = name.ptr[i + j];
+			char c = name[i + j];
 			if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
 			if (c != needle[j]) { match = false; break; }
 		}
@@ -3467,7 +3467,7 @@ static bool PjNameContains(const pj_str_t& name, const char* needle)
 	return false;
 }
 
-static bool PjNameIsUsbHeadset(const pj_str_t& name)
+static bool PjNameIsUsbHeadset(const char* name)
 {
 	static const char* marks[] = {
 		"usb", "headset", "headphone", "earphone", "buds",
