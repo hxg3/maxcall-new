@@ -528,6 +528,8 @@ function _renderTransferAgents() {
   if (badge) badge.textContent = String(agents.length);
   const total = document.getElementById('transferGroupTotal');
   if (total) total.textContent = '(' + agents.length + ' online)';
+  _postToNative({ action: 'uiLog', text: 'render agents=' + agents.length +
+    ' badge=' + (badge ? badge.textContent : 'MISSING') + ' self=' + _selfExtension });
 }
 
 /** Paint one bar; `snoozed` is the compact strip that restoring reveals. */
@@ -1039,6 +1041,8 @@ const MaxCallBridge = {
     _availableAgents = Array.isArray(payload.agents) ? payload.agents
       .map((a) => ({ extension: String(a && a.extension || ''), name: String(a && a.name || '') }))
       .filter((a) => /^\d{3,4}$/.test(a.extension)) : [];
+    _postToNative({ action: 'uiLog', text: 'onAvailableAgents type=' + typeof input +
+      ' agents=' + _availableAgents.length + ' self=' + _selfExtension });
     _renderTransferAgents();
     _emit('available-agents', { agents: _availableAgents });
   },

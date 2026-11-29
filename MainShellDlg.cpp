@@ -522,6 +522,12 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		FetchAvailableAgents();
 		return;
 	}
+	if (action == _T("uiLog")) {
+		CString text = JsStringToCString(root["text"]);
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) { fprintf(f, "[ui] %ls\n", (LPCTSTR)text); fclose(f); }
+		return;
+	}
 	if (action == _T("transferMany")) {
 		pjsua_call_id id = ResolveCallId(JsInt(root["callId"], -1));
 		if (id == PJSUA_INVALID_ID) {
