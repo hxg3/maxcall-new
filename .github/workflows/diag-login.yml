@@ -1,0 +1,79 @@
+name: Temporary Login Diagnostic
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 15
+    env:
+      MAXCALL_DIR: "C:\\maxcall"
+    steps:
+      - name: Run login automation
+        shell: powershell
+        env:
+          MAXCALL_TEST_USER: ${{ vars.MAXCALL_TEST_USER }}
+          MAXCALL_TEST_PASS: ${{ secrets.MAXCALL_TEST_PASS }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = $env:MAXCALL_DIR
+          $result = @{ user = $env:MAXCALL_TEST_USER; steps = @{}; success = $false; error = $null }
+          try {
+            Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep -Seconds 2
+            $log = Join-Path $dir "maxcall_debug.log"
+            if (Test-Path $log) { Remove-Item $log -Force }
+            Start-Process -FilePath (Join-Path $dir "MaxCall.exe") -WorkingDirectory $dir | Out-Null
+            Start-Sleep -Seconds 8
+
+            Add-Type -AssemblyName UIAutomationClient
+            Add-Type -AssemblyName UIAutomationTypes
+            $p = Get-Process -Name MaxCall -ErrorAction Stop | Select-Object -First 1
+            $result.steps.before = @{ id = $p.Id; title = $p.MainWindowTitle }
+            $hwnd = $p.MainWindowHandle
+            if ($hwnd -eq 0) { throw "no login window handle" }
+            $win = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
+
+            $editCond = New-Object System.Windows.Automation.PropertyCondition(
+              [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+              [System.Windows.Automation.ControlType]::Edit)
+            $edits = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $editCond)
+            $result.steps.edits = $edits.Count
+            if ($edits.Count -lt 2) { throw "login form edits not found" }
+            $edits.Item(0).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($env:MAXCALL_TEST_USER)
+            $edits.Item(1).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($env:MAXCALL_TEST_PASS)
+
+            $btnCond = New-Object System.Windows.Automation.PropertyCondition(
+              [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+              [System.Windows.Automation.ControlType]::Button)
+            $buttons = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $btnCond)
+            $signin = $null
+            foreach ($b in $buttons) { if ($b.Current.Name -match "Sign in") { $signin = $b; break } }
+            if (-not $signin) { throw "Sign in button not found" }
+            $signin.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $result.steps.clicked = $true
+
+            Start-Sleep -Seconds 20
+            $after = Get-Process -Name MaxCall -ErrorAction SilentlyContinue | Select-Object -First 1
+            $result.steps.after = if ($after) { @{ id = $after.Id; title = $after.MainWindowTitle; alive = $true } } else { @{ alive = $false } }
+            if (Test-Path $log) {
+              $lines = Get-Content $log
+              $result.steps.log = $lines | Select-Object -Last 80
+              $result.steps.hasAudio = ($lines -match "\[audio\]").Count
+              $result.steps.hasShell = ($lines -match "shell:").Count
+              $result.steps.hasDump = (Get-ChildItem (Join-Path $env:LOCALAPPDATA "MaxCall") -Filter "dump_*.dmp" -ErrorAction SilentlyContinue | Measure-Object).Count
+            }
+            $result.success = $true
+          } catch {
+            $result.error = $_.ToString()
+          }
+          $result | ConvertTo-Json -Depth 8 | Out-File -Encoding utf8 (Join-Path $env:GITHUB_WORKSPACE "login-diag.json")
+
+      - name: Upload diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: login-diag
+          path: login-diag.json
+          if-no-files-found: warn
+          retention-days: 3
