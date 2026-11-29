@@ -29,12 +29,14 @@ jobs:
             -WorkingDirectory $dir -PassThru -NoNewWindow
           Start-Sleep -Seconds 20
           $alive = -not $proc.HasExited
-          if ($alive) { Stop-Process -Id $proc.Id -Force }
-          "version=$($manifest.version) aliveAfter20=$alive" | Out-File $out
-          if (Test-Path $log) {
-            "--- log ---" | Out-File -Append $out
-            Get-Content $log | ForEach-Object { $_ } | Out-File -Append $out
-          } else { "(no log)" | Out-File -Append $out }
+          if ($alive) { Stop-Process -Id $proc.Id -Force } else { $proc.Refresh() }
+          "version=$($manifest.version) aliveAfter20=$alive exit=$($proc.ExitCode)" | Out-File $out
+          $logs = Get-ChildItem $dir, (Join-Path $env:LOCALAPPDATA "MaxCall") -Filter "maxcall_debug.log" -Recurse -ErrorAction SilentlyContinue
+          "logs=$($logs.Count)" | Out-File -Append $out
+          foreach ($f in $logs) {
+            "--- $($f.FullName) ---" | Out-File -Append $out
+            Get-Content $f.FullName | ForEach-Object { $_ } | Out-File -Append $out
+          }
 
       - name: Upload
         if: always()
