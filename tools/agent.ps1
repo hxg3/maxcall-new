@@ -7,6 +7,9 @@ if (Test-Path $cfg) {
   if ($configured) { $machine = $configured }
 }
 $wc = New-Object Net.WebClient
+# Reception has a proxy configured that blackholes LAN addresses.
+[Net.WebRequest]::DefaultWebProxy = $null
+$wc.Proxy = $null
 $wc.Headers.Add("Content-Type", "text/plain; charset=utf-8")
 $hello = "AGENT READY machine=$machine user=$env:USERNAME os=" + [Environment]::OSVersion.VersionString
 try { $null = $wc.UploadString("$base/$machine/result", "POST", $hello) } catch { }

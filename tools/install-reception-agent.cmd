@@ -4,10 +4,13 @@ set "BASE=http://192.168.1.32:3001/updates"
 set "DIR=C:\maxcall"
 
 if not exist "%DIR%" mkdir "%DIR%"
-bitsadmin /reset >nul 2>&1
-bitsadmin /transfer FetchAgent "%BASE%/agent.ps1" "%DIR%\agent.ps1" >nul
+REM The reception PC has a proxy that blackholes LAN hosts; bypass it.
+where curl >nul 2>&1
+if not errorlevel 1 (
+  curl --noproxy "*" -o "%DIR%\agent.ps1" "%BASE%/agent.ps1" >nul
+)
 if not exist "%DIR%\agent.ps1" (
-  powershell -NoProfile -Command "(New-Object Net.WebClient).DownloadFile('%BASE%/agent.ps1','%DIR%\agent.ps1')"
+  powershell -NoProfile -Command "$w = New-Object Net.WebClient; $w.Proxy = $null; $w.DownloadFile('%BASE%/agent.ps1','%DIR%\agent.ps1')"
 )
 if not exist "%DIR%\agent.ps1" (
   echo FAILED: could not download agent.ps1
