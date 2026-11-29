@@ -156,6 +156,10 @@ function _renderTransferAgents() {
   }).join('') || '<p class="py-2 text-center text-[11px] text-slate-400">No available agents</p>';
   const count = document.getElementById('transferGroupCount');
   if (count) count.textContent = _transferSelection.size + ' selected';
+  const badge = document.getElementById('transferGroupBadge');
+  if (badge) badge.textContent = String(agents.length);
+  const total = document.getElementById('transferGroupTotal');
+  if (total) total.textContent = '(' + agents.length + ' online)';
 }
 
 /** Paint one bar; `snoozed` is the compact strip that restoring reveals. */
@@ -1213,9 +1217,8 @@ function _wireUI() {
   const groupPanel = document.getElementById('transferGroupPanel');
   document.getElementById('btnTransferGroup')?.addEventListener('click', () => {
     if (!groupPanel) return;
-    const open = groupPanel.classList.contains('hidden');
-    groupPanel.classList.toggle('hidden', !open);
-    if (open) MaxCallBridge.refreshAgents();
+    groupPanel.classList.remove('hidden');
+    MaxCallBridge.refreshAgents();
   });
   document.getElementById('btnTransferGroupClose')?.addEventListener('click', () => groupPanel?.classList.add('hidden'));
   document.getElementById('transferGroupList')?.addEventListener('click', (e) => {
