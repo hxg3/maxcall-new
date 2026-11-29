@@ -3532,8 +3532,8 @@ void CmainDlg::UpdateSoundDevicesIds()
 
 	FILE* fp = fopen("maxcall_debug.log", "a");
 	if (fp) {
-		fprintf(fp, "[init] audio devices=%u output=%d ring=%d\n",
-			count, msip_audio_output, msip_audio_ring);
+		fprintf(fp, "[init] audio devices=%u input=%d output=%d ring=%d\n",
+			count, msip_audio_input, msip_audio_output, msip_audio_ring);
 		fclose(fp);
 	}
 }
@@ -4690,6 +4690,13 @@ void CmainDlg::PlayerPlay(CString filename, bool noLoop, bool inCall, bool isAA)
 					(tone_gen && pjsua_conf_get_active_ports() <= 3)
 					) {
 					msip_set_sound_device(inCall ? msip_audio_output : msip_audio_ring);
+					FILE* fp = fopen("maxcall_debug.log", "a");
+					if (fp) {
+						fprintf(fp, "[audio] play dev=%d inCall=%d file=%s\n",
+							inCall ? msip_audio_output : msip_audio_ring,
+							inCall ? 1 : 0, (LPCSTR)CStringA(filename));
+						fclose(fp);
+					}
 				}
 				pjsua_conf_port_id conf_port_id = pjsua_player_get_conf_port(player_id);
 				if (inCall) {
