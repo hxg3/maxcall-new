@@ -26,8 +26,11 @@ jobs:
           $log = Join-Path $dir "maxcall_debug.log"
           if (Test-Path $log) { Remove-Item $log -Force }
           $proc = Start-Process -FilePath "$dir\MaxCall.exe" -ArgumentList "--diag-init" `
-            -WorkingDirectory $dir -Wait -PassThru -NoNewWindow
-          "version=$($manifest.version) exit=$($proc.ExitCode)" | Out-File $out
+            -WorkingDirectory $dir -PassThru -NoNewWindow
+          Start-Sleep -Seconds 20
+          $alive = -not $proc.HasExited
+          if ($alive) { Stop-Process -Id $proc.Id -Force }
+          "version=$($manifest.version) aliveAfter20=$alive" | Out-File $out
           if (Test-Path $log) {
             "--- log ---" | Out-File -Append $out
             Get-Content $log | ForEach-Object { $_ } | Out-File -Append $out
