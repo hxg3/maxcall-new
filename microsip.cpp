@@ -375,7 +375,15 @@ BOOL CmicrosipApp::InitInstance()
 		&& lstrcmp(theApp.m_lpCmdLine, _T("/reset")) != 0
 		) {
 		LoginWebDlg loginDlg;
-		if (loginDlg.DoModal() != IDOK || !loginDlg.loginSuccess) {
+		INT_PTR loginResult = loginDlg.DoModal();
+		{
+			FILE* f = fopen("maxcall_debug.log", "a");
+			if (f) {
+				fprintf(f, "[login] dialog result=%d success=%d\n", (int)loginResult, loginDlg.loginSuccess ? 1 : 0);
+				fclose(f);
+			}
+		}
+		if (loginResult != IDOK || !loginDlg.loginSuccess) {
 			return FALSE;
 		}
 	}

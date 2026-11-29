@@ -2291,16 +2291,32 @@ void CmainDlg::OnCreated()
 		TabFocusSet();
 	}
 
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) { fprintf(f, "[init] OnCreated: starting PJSIP\n"); fclose(f); }
+	}
 	PJCreate();
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) { fprintf(f, "[init] PJCreate done\n"); fclose(f); }
+	}
 
 	if (lstrlen(theApp.m_lpCmdLine)) {
 		CommandLine(theApp.m_lpCmdLine);
 		theApp.m_lpCmdLine = NULL;
 	}
 	PJAccountAdd();
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) { fprintf(f, "[init] account added, creating shell\n"); fclose(f); }
+	}
 	//-- modern WebView2 shell is the only UI (independent repo: maxcall-new)
 	accountSettings.modernUI = true;
 	ShowMainShell();
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) { fprintf(f, "[init] shell created\n"); fclose(f); }
+	}
 	if (mainShellDlg && IsWindow(mainShellDlg->m_hWnd)) {
 		// القشرة هي الواجهة الأساسية — نخفي النافذة الكلاسيكية (تبقى في الـ Tray)
 		ShowWindow(SW_HIDE);

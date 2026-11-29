@@ -188,6 +188,9 @@ static UINT __cdecl LoginThreadProc(LPVOID pParam)
 		CString headers = _T("Content-Type: application/json");
 
 		URLGetAsyncData result = URLGetSync(url, true, jsonData, headers);
+		CString resultNote;
+		resultNote.Format(_T("login response status=%d body=%d"), result.statusCode, result.body.GetLength());
+		LoginNote(resultNote);
 
 		if (result.statusCode == 200) {
 			Json::Value response;
@@ -242,6 +245,10 @@ static UINT __cdecl LoginThreadProc(LPVOID pParam)
 		}
 	}
 
+	if (!ok) {
+		CString failNote = _T("login failed: ") + err;
+		LoginNote(failNote);
+	}
 	if (::IsWindow(hwnd)) {
 		::PostMessage(hwnd, WM_LOGIN_WEB_RESULT, (WPARAM)ok, (LPARAM)new CString(err));
 	}
@@ -343,6 +350,15 @@ static void LoginDiag(const CString& step, HRESULT hr)
 	FILE* f = fopen("maxcall_debug.log", "a");
 	if (f) {
 		fprintf(f, "%ls\n", (LPCTSTR)line);
+		fclose(f);
+	}
+}
+
+static void LoginNote(const CString& text)
+{
+	FILE* f = fopen("maxcall_debug.log", "a");
+	if (f) {
+		fprintf(f, "[login] %ls\n", (LPCTSTR)text);
 		fclose(f);
 	}
 }
@@ -548,10 +564,11 @@ void LoginWebDlg::ProcessLoginMessage(CString& message)
 		PushLoginError(_T("Please enter username and password."));
 		return;
 	}
-	if (IsAllDigits(username)) {
-		PushLoginError(_T("Please sign in with your username, not the extension number."));
-		return;
-	}
+	// The server accepts either the agent name or the extension number, so the
+	// client must not reject a numeric login before even asking it.
+	CString submitNote;
+	submitNote.Format(_T("submit user=%s server=%s"), (LPCTSTR)username, (LPCTSTR)server);
+	LoginNote(submitNote);
 	PushLoginError(_T(""));
 	PushLoginBusy(true);
 
@@ -567,6 +584,7 @@ LRESULT LoginWebDlg::OnLoginWebResult(WPARAM wParam, LPARAM lParam)
 {
 	bool ok = (wParam != 0);
 	CString* err = reinterpret_cast<CString*>(lParam);
+	LoginNote(ok ? _T("login accepted, closing the dialog") : _T("login rejected"));
 	PushLoginBusy(false);
 	if (ok) {
 		loginSuccess = true;
