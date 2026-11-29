@@ -570,7 +570,10 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		postData.Format(_T("targets=%s&origin=%s&caller=%s"),
 			(LPCSTR)CT2A(targets, CP_UTF8), (LPCSTR)CT2A(origin, CP_UTF8),
 			(LPCSTR)CT2A(caller, CP_UTF8));
-		CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
+		// WinInet sends the body verbatim; without this header Flask never
+		// parses targets/origin/caller and rejects the request with 400.
+		CString headers = _T("Content-Type: application/x-www-form-urlencoded\r\nAuthorization: ")
+			+ MakeBasicAuthHeader(username, password);
 		URLGetAsync(_T("http://maxcall.local:3001/api/transfer/group"), m_hWnd,
 			WM_SHELL_XFER_SLOT_RESULT, true, postData, headers, _T(""), _T(""),
 			(void*)(INT_PTR)id);
