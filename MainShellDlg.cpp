@@ -996,6 +996,10 @@ void MainShellDlg::FetchAvailableAgents()
 	if (username.IsEmpty() || password.IsEmpty()) {
 		return;
 	}
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) { fprintf(f, "[agents] request as=%ls\n", (LPCTSTR)username); fclose(f); }
+	}
 	CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
 	URLGetAsync(_T("http://maxcall.local:3001/api/available-agents"), m_hWnd,
 		WM_SHELL_AGENTS_RESULT, false, _T(""), headers);
@@ -1004,6 +1008,16 @@ void MainShellDlg::FetchAvailableAgents()
 LRESULT MainShellDlg::OnShellAgents(WPARAM wParam, LPARAM lParam)
 {
 	URLGetAsyncData* result = (URLGetAsyncData*)wParam;
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) {
+			int status = result ? result->statusCode : 0;
+			int len = result ? result->body.GetLength() : 0;
+			fprintf(f, "[agents] response status=%d len=%d body=%s\n", status, len,
+				result ? (LPCSTR)result->body : "");
+			fclose(f);
+		}
+	}
 	CString json = _T("{\"ok\":false,\"agents\":[]}");
 	if (result && result->statusCode >= 200 && result->statusCode < 300 && !result->body.IsEmpty()) {
 		wchar_t* ucs2 = NULL;
