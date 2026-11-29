@@ -1061,6 +1061,8 @@ LRESULT MainShellDlg::OnShellXferSlot(WPARAM wParam, LPARAM lParam)
 	return 0;
 }
 
+void MainShellDlg::FetchFeedbackQueue(int offset)
+{
 	if (!IsWindow(m_hWnd)) {
 		return;
 	}
