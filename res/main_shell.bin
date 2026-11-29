@@ -1705,6 +1705,7 @@ window.onAccount = (...a) => MaxCallBridge.onAccount(...a);
 window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
   window.onCallHistory = (...a) => MaxCallBridge.onCallHistory(...a);
   window.onUpdateState = (...a) => MaxCallBridge.onUpdateState(...a);
+  window.onAvailableAgents = (...a) => MaxCallBridge.onAvailableAgents(...a);
 
   /* ---------- feedback queue (via C++ bridge) ---------- */
   /** @type {Array<{id:number,phone:string,patient_name:string,visit_date:string,doctor:string,payer:string,visit_amount:number,status:string,attempts:number,max_attempts:number}>} */
