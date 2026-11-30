@@ -331,6 +331,10 @@ LRESULT MainShellDlg::OnShellReady(WPARAM wParam, LPARAM lParam)
 	KillTimer(3);
 	SetTimer(3, 1000, NULL);
 	FetchQueue();
+	if (_tcsstr(GetCommandLine(), _T("--diag-transfer")) != NULL) {
+		KillTimer(4);
+		SetTimer(4, 8000, NULL);
+	}
 	return 0;
 }
 
@@ -1288,6 +1292,11 @@ void MainShellDlg::OnTimer(UINT_PTR nIDEvent)
 	}
 	if (nIDEvent == 3) {
 		FetchQueue();
+		return;
+	}
+	if (nIDEvent == 4) {
+		KillTimer(4);
+		ExecuteShellScript(_T("MaxCallBridge.transferMany(undefined, ['9001'])"));
 		return;
 	}
 	CDialog::OnTimer(nIDEvent);

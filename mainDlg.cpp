@@ -4497,7 +4497,7 @@ bool CmainDlg::MessagesOpen(CString number, bool forCall, bool noTransform)
 bool CmainDlg::AutoAnswer(pjsua_call_id call_id, bool force)
 {
 	bool allow = false;
-	allow = !messagesDlg->GetCallsCount();
+	allow = !messagesDlg->GetCallsCount() || accountSettings.multiCallMode;
 	if (allow) {
 		bool play = false;
 		if (!force) {
