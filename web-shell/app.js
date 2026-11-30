@@ -749,7 +749,7 @@ const MaxCallBridge = {
     if (payload.full) {
       Array.from(_queueCallers.keys()).forEach((k) => { if (!seen.has(k)) _queueCallers.delete(k); });
     }
-    _renderQueue();
+    MaxCallBridge._renderQueue();
     _emit('queue-callers', { callers: Array.from(_queueCallers.values()) });
   },
 
