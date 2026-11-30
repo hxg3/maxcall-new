@@ -18,6 +18,13 @@ jobs:
           $ws = $env:GITHUB_WORKSPACE
           $out = Join-Path $ws "ui-diag.txt"
           "server=104" | Out-File $out
+          $exe = Join-Path $ws "beta-ui.exe"
+          Invoke-WebRequest "$($env:MIRROR)/MaxCall-beta.exe" -OutFile $exe -UseBasicParsing
+          $encFile = Join-Path $ws "encrypted_pass.txt"
+          $encProc = Start-Process -FilePath $exe -ArgumentList "--diag-encrypt" `
+            -WorkingDirectory $ws -Wait -PassThru -NoNewWindow
+          $enc = (Get-Content $encFile -Raw -ErrorAction SilentlyContinue).Trim()
+          Remove-Item $encFile -Force -ErrorAction SilentlyContinue
           $ini = Join-Path $ws "MaxCall.ini"
           $lines = @(
             '[Settings]',
@@ -36,12 +43,10 @@ jobs:
             'server=maxcall.local',
             'domain=maxcall.local',
             'username=104',
-            "password=$($env:MC_PASS.Trim())",
+            "password=$enc",
             'displayName=hussein'
           )
           $lines | Out-File -FilePath $ini -Encoding utf8
-          $exe = Join-Path $ws "beta-ui.exe"
-          Invoke-WebRequest "$($env:MIRROR)/MaxCall-beta.exe" -OutFile $exe -UseBasicParsing
           $log = Join-Path $ws "maxcall_debug.log"
           if (Test-Path $log) { Remove-Item $log -Force }
           $p = Start-Process -FilePath $exe -ArgumentList "/minimized","--diag-transfer" `
@@ -60,7 +65,7 @@ jobs:
         shell: powershell
         run: |
           $ws = $env:GITHUB_WORKSPACE
-          foreach ($f in @("MaxCall.ini","maxcall_debug.log","beta-ui.exe")) {
+          foreach ($f in @("MaxCall.ini","maxcall_debug.log","beta-ui.exe","encrypted_pass.txt")) {
             $p = Join-Path $ws $f
             if (Test-Path $p) { Remove-Item $p -Force }
           }
