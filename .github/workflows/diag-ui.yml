@@ -41,11 +41,7 @@ jobs:
           )
           $lines | Out-File -FilePath $ini -Encoding utf8
           $exe = Join-Path $ws "beta-ui.exe"
-          if (Test-Path $env:BETA_EXE) {
-            Copy-Item $env:BETA_EXE $exe -Force
-          } else {
-            Invoke-WebRequest "$($env:MIRROR)/MaxCall-beta.exe" -OutFile $exe -UseBasicParsing
-          }
+          Invoke-WebRequest "$($env:MIRROR)/MaxCall-beta.exe" -OutFile $exe -UseBasicParsing
           $log = Join-Path $ws "maxcall_debug.log"
           if (Test-Path $log) { Remove-Item $log -Force }
           $p = Start-Process -FilePath $exe -ArgumentList "/minimized","--diag-transfer" `
