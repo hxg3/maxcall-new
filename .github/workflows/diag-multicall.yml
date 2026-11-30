@@ -17,9 +17,19 @@ jobs:
           $out = Join-Path $env:GITHUB_WORKSPACE "multicall-diag.txt"
           $manifest = Invoke-RestMethod "$($env:MIRROR)/update.json.beta"
           "beta=$($manifest.version)" | Out-File $out
-          if (-not (Test-Path $env:BETA_EXE)) { "BETA_EXE_MISSING" | Out-File -Append $out; exit 1 }
+          $beta = $env:BETA_EXE
+          if (-not (Test-Path $beta)) {
+            "BETA_EXE_MISSING_AT=$beta" | Out-File -Append $out
+            Get-ChildItem "C:\\maxcall" -Filter "*.exe" -ErrorAction SilentlyContinue |
+              ForEach-Object { "FOUND=$($_.FullName)" | Out-File -Append $out }
+            $candidate = Get-ChildItem "C:\\maxcall" -Filter "*beta*.exe" -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+            if (-not $candidate) { "NO_BETA_CANDIDATE" | Out-File -Append $out; exit 1 }
+            $beta = $candidate.FullName
+            "USING=$beta" | Out-File -Append $out
+          }
           $copy = Join-Path $env:GITHUB_WORKSPACE "beta-copy.exe"
-          Copy-Item $env:BETA_EXE $copy -Force
+          Copy-Item $beta $copy -Force
           $actual = (Get-FileHash $copy -Algorithm SHA256).Hash.ToLower()
           "hash_match=$($actual -eq $manifest.sha256)" | Out-File -Append $out
           $log = Join-Path $env:GITHUB_WORKSPACE "maxcall_debug.log"
