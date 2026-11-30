@@ -36,7 +36,7 @@ jobs:
             'server=maxcall.local',
             'domain=maxcall.local',
             'username=104',
-            'password=' + $env:MC_PASS,
+            "password=$($env:MC_PASS.Trim())",
             'displayName=hussein'
           )
           $lines | Out-File -FilePath $ini -Encoding utf8
