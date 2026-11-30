@@ -45,6 +45,8 @@ jobs:
             'label=runner-test-104',
             'server=maxcall.local',
             'domain=maxcall.local',
+            'port=5060',
+            'authID=104',
             'username=104',
             "password=$enc",
             'displayName=hussein'
