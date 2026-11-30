@@ -21,10 +21,13 @@ jobs:
           $exe = Join-Path $ws "beta-ui.exe"
           Invoke-WebRequest "$($env:MIRROR)/MaxCall-beta.exe" -OutFile $exe -UseBasicParsing
           $encFile = Join-Path $ws "encrypted_pass.txt"
+          $env:MAXCALL_UI_PASS = $env:MC_PASS
           $encProc = Start-Process -FilePath $exe -ArgumentList "--diag-encrypt" `
             -WorkingDirectory $ws -Wait -PassThru -NoNewWindow
-          $enc = (Get-Content $encFile -Raw -ErrorAction SilentlyContinue).Trim()
+          $enc = ""
+          if (Test-Path $encFile) { $enc = (Get-Content $encFile -Raw).Trim() }
           Remove-Item $encFile -Force -ErrorAction SilentlyContinue
+          if ([string]::IsNullOrWhiteSpace($enc)) { throw "password encryption produced no output" }
           $ini = Join-Path $ws "MaxCall.ini"
           $lines = @(
             '[Settings]',
