@@ -33,6 +33,10 @@
 #include <Psapi.h>
 #include <Dbghelp.h>
 
+// Temporary beta diagnostic: encrypt a supplied password with the same
+// project key the settings file uses, without printing it anywhere.
+CString IniEncrypt(CString str);
+
 #pragma comment(lib, "Psapi")
 #pragma comment(lib, "Dbghelp")
 
@@ -213,6 +217,18 @@ BOOL CALLBACK MsipEnumWindowsProc(HWND hWnd, LPARAM lParam)
 
 BOOL CmicrosipApp::InitInstance()
 {
+	if (_tcsstr(theApp.m_lpCmdLine, _T("--diag-encrypt")) != NULL) {
+		const char* plain = getenv("MAXCALL_UI_PASS");
+		FILE* f = fopen("encrypted_pass.txt", "w");
+		if (f) {
+			CString value(plain ? CA2T(plain) : _T(""));
+			CString enc = IniEncrypt(value);
+			fprintf(f, "%ls", (LPCTSTR)enc);
+			fclose(f);
+		}
+		return FALSE;
+	}
+
 	// An update payload restarts as `MaxCall.exe --apply <target> <source> <pid>`.
 	// It must not touch settings, must not be treated as a second instance and
 	// must never reach the message pump, so it is handled before anything else.
