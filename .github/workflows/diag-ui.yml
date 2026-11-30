@@ -1,4 +1,4 @@
-name: Temporary UI/call diagnostic (runner only)
+name: Temporary UI/call diagnostic
 on:
   workflow_dispatch:
 
@@ -18,29 +18,28 @@ jobs:
           $ws = $env:GITHUB_WORKSPACE
           $out = Join-Path $ws "ui-diag.txt"
           "server=104" | Out-File $out
-
           $ini = Join-Path $ws "MaxCall.ini"
-          @"
-[Settings]
-accountId=1
-updateChannel=1
-updateBaseUrl=http://maxcall.local:3001/updates
-multiCallMode=1
-callWaiting=1
-maxConcurrentCalls=0
-singleMode=1
-autoAnswer=all
-autoAnswerDelay=0
-enableLocalAccount=0
-[Account1]
-label=runner-test-104
-server=maxcall.local
-domain=maxcall.local
-username=104
-password=$env:MC_PASS
-displayName=hussein
-"@ | Out-File -FilePath $ini -Encoding utf8
-
+          $lines = @(
+            '[Settings]',
+            'accountId=1',
+            'updateChannel=1',
+            'updateBaseUrl=http://maxcall.local:3001/updates',
+            'multiCallMode=1',
+            'callWaiting=1',
+            'maxConcurrentCalls=0',
+            'singleMode=1',
+            'autoAnswer=all',
+            'autoAnswerDelay=0',
+            'enableLocalAccount=0',
+            '[Account1]',
+            'label=runner-test-104',
+            'server=maxcall.local',
+            'domain=maxcall.local',
+            'username=104',
+            'password=' + $env:MC_PASS,
+            'displayName=hussein'
+          )
+          $lines | Out-File -FilePath $ini -Encoding utf8
           $exe = Join-Path $ws "beta-ui.exe"
           if (Test-Path $env:BETA_EXE) {
             Copy-Item $env:BETA_EXE $exe -Force
