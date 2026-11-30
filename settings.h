@@ -153,6 +153,7 @@ struct AccountSettings {
 	int autoHangUpTime;
 	int maxConcurrentCalls;
 	bool callWaiting;
+	bool multiCallMode;
 	bool noIgnoreCall;
 
 	CString cmdOutgoingCall;

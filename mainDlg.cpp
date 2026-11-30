@@ -635,6 +635,9 @@ static void on_call_media_state(pjsua_call_id call_id)
 		msip_conference_join(call_info);
 		pjsua_conf_connect(call_info->conf_slot, 0);
 		pjsua_conf_connect(0, call_info->conf_slot);
+		if (accountSettings.multiCallMode) {
+			msip_focus_call(call_info->id);
+		}
 		//--
 		user_data->CS.Lock();
 		user_data->holdFrom = -1;
@@ -3079,6 +3082,9 @@ void CmainDlg::PJCreateRaw()
 
 	// Initialize configs with default settings.
 	pjsua_config_default(&ua_cfg);
+	// Queue ringall can deliver several simultaneous INVITEs to one device.
+	// PJSIP default is 4; keep headroom for 3 ringing calls plus one active.
+	ua_cfg.max_calls = 8;
 	pjsua_media_config_default(&media_cfg);
 
 	CString userAgent;
@@ -4822,7 +4828,7 @@ LRESULT CmainDlg::onCallAnswer(WPARAM wParam, LPARAM lParam)
 					pjsua_call_answer(call_id, -lParam, NULL, NULL);
 					return 0;
 				}
-				if (accountSettings.singleMode) {
+				if (accountSettings.singleMode && !accountSettings.multiCallMode) {
 					call_hangup_all_noincoming();
 				}
 				msip_set_sound_device(msip_audio_output);

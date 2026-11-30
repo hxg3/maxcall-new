@@ -463,6 +463,7 @@ void msip_conference_join(pjsua_call_info *call_info);
 void msip_conference_leave(pjsua_call_info *call_info, call_user_data *user_data = NULL, bool hold = false);
 void msip_call_hold(pjsua_call_info *call_info);
 void msip_call_unhold(pjsua_call_info *call_info = NULL);
+void msip_focus_call(pjsua_call_id focus_id);
 bool msip_call_answer(pjsua_call_id call_id = PJSUA_INVALID_ID);
 void msip_call_busy(pjsua_call_id call_id, CString reason = _T(""));
 void msip_call_recording_start(call_user_data *user_data, pjsua_call_info *call_info = NULL, int id = 0);

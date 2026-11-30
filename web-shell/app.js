@@ -511,6 +511,7 @@ const MaxCallBridge = {
     const meta = _callMeta.get(_currentCallId);
     if (num) meta.number = num;
     if (nm) meta.name = nm;
+    meta.state = state;
 
     // Dedupe: PJSUA repeats identical transitions; ignore exact repeats.
     if (_currentCallId === _lastStateCall && state === _lastState) return;
@@ -579,6 +580,7 @@ const MaxCallBridge = {
       }
       _callMeta.delete(Number(callId));
     }
+    MaxCallBridge._renderHeldCalls();
     _emit('call-state', { callId: _currentCallId, state, number: meta.number, name: meta.name });
   },
 
@@ -687,6 +689,25 @@ const MaxCallBridge = {
       ' agents=' + _availableAgents.length + ' self=' + _selfExtension });
     _renderTransferAgents();
     _emit('available-agents', { agents: _availableAgents });
+  },
+
+  /** Other live calls, each with explicit hold/resume/hangup buttons. */
+  _renderHeldCalls() {
+    const host = document.getElementById('heldCalls');
+    if (!host) return;
+    const others = Array.from(_activeCallIds).filter((id) => id >= 0 && id !== _currentCallId);
+    host.classList.toggle('hidden', others.length === 0);
+    host.classList.toggle('flex', others.length > 0);
+    host.innerHTML = others.map((id) => {
+      const meta = _callMeta.get(id) || {};
+      const held = meta.state === 'held';
+      return '<div data-call-id="' + Number(id) + '" class="flex items-center justify-between gap-2 rounded-xl bg-white px-2.5 py-1.5 ring-1 ring-slate-200">' +
+        '<span class="flex min-w-0 items-center gap-2"><span class="truncate text-[11px] font-semibold text-slate-700">' + _esc(meta.name || 'Unknown') + '</span>' +
+        '<span class="shrink-0 text-[11px] text-slate-500" dir="ltr">' + _esc(meta.number || '') + '</span></span>' +
+        '<span class="flex shrink-0 items-center gap-1"><span class="text-[10px] text-slate-400">' + (held ? 'Held' : 'Active') + '</span>' +
+        '<button type="button" data-held-action="' + (held ? 'resume' : 'hold') + '" data-call-id="' + Number(id) + '" title="' + (held ? 'Resume' : 'Hold') + '" aria-label="' + (held ? 'Resume' : 'Hold') + '" class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95">' + _PHONE_SVG + '</button>' +
+        '<button type="button" data-held-action="hangup" data-call-id="' + Number(id) + '" title="Hangup" aria-label="Hangup" class="flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white active:scale-95">' + _HANGUP_SVG + '</button></span></div>';
+    }).join('');
   },
 
   /** Render the shared waiting-callers list mirrored from Asterisk Queue. */
@@ -1316,6 +1337,18 @@ function _wireUI() {
     groupPanel?.classList.add('hidden');
     _transferSelection.clear();
     _renderTransferAgents();
+  });
+
+  // Held/other live calls — every action carries an explicit call id.
+  document.getElementById('heldCalls')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-held-action]');
+    if (!btn) return;
+    const id = Number(btn.getAttribute('data-call-id'));
+    const action = btn.getAttribute('data-held-action');
+    if (!Number.isFinite(id)) return;
+    if (action === 'hold') MaxCallBridge.hold(id, true);
+    else if (action === 'resume') MaxCallBridge.hold(id, false);
+    else if (action === 'hangup') MaxCallBridge.hangup(id);
   });
 
   // One listener for every incoming bar — each button carries its own call id.

@@ -526,6 +526,11 @@ void AccountSettings::Init()
 	str.ReleaseBuffer();
 	callWaiting = _wtoi(str);
 
+	ptr = str.GetBuffer(255);
+	GetPrivateProfileString(section, _T("multiCallMode"), _T("1"), ptr, 256, iniFile);
+	str.ReleaseBuffer();
+	multiCallMode = _wtoi(str);
+
 	ptr = updatesInterval.GetBuffer(255);
 	GetPrivateProfileString(section, _T("updatesInterval"), _T("never"), ptr, 256, iniFile);
 	updatesInterval.ReleaseBuffer();
@@ -1101,6 +1106,7 @@ void AccountSettings::SettingsSave()
 	WritePrivateProfileString(section, _T("enableLocalAccount"), enableLocalAccount ? _T("1") : _T("0"), iniFile);
 	WritePrivateProfileString(section, _T("randomAnswerBox"), randomAnswerBox ? _T("1") : _T("0"), iniFile);
 	WritePrivateProfileString(section, _T("callWaiting"), callWaiting ? _T("1") : _T("0"), iniFile);
+	WritePrivateProfileString(section, _T("multiCallMode"), multiCallMode ? _T("1") : _T("0"), iniFile);
 	WritePrivateProfileString(section, _T("updatesInterval"), updatesInterval, iniFile);
 	str.Format(_T("%d"), checkUpdatesTime);
 	WritePrivateProfileString(section, _T("checkUpdatesTime"), str, iniFile);

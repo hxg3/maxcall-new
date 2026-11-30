@@ -1448,7 +1448,8 @@ void msip_call_unhold(pjsua_call_info *call_info)
 					else {
 						// hold
 						if (call_info_curr.media_status != PJSUA_CALL_MEDIA_LOCAL_HOLD && call_info_curr.media_status != PJSUA_CALL_MEDIA_NONE) {
-							if (accountSettings.singleMode || !accountSettings.AC) {
+							if (!accountSettings.multiCallMode &&
+								(accountSettings.singleMode || !accountSettings.AC)) {
 								pjsua_call_set_hold(call_ids[i], NULL);
 							}
 						}
@@ -1464,14 +1465,60 @@ void msip_call_unhold(pjsua_call_info *call_info)
 	}
 }
 
+void msip_focus_call(pjsua_call_id focus_id)
+{
+	// One active voice path: every other live call is held and detached from
+	// the sound device. Used only when multiCallMode is enabled; the previous
+	// single-call policy must keep its original behaviour.
+	pjsua_call_id call_ids[PJSUA_MAX_CALLS];
+	unsigned count = PJSUA_MAX_CALLS;
+	if (pjsua_var.state != PJSUA_STATE_RUNNING ||
+		pjsua_enum_calls(call_ids, &count) != PJ_SUCCESS) {
+		return;
+	}
+	for (unsigned i = 0; i < count; ++i) {
+		if (call_ids[i] == focus_id) {
+			continue;
+		}
+		pjsua_call_info info;
+		if (pjsua_call_get_info(call_ids[i], &info) != PJ_SUCCESS ||
+			info.state == PJSIP_INV_STATE_DISCONNECTED) {
+			continue;
+		}
+		if (info.media_status == PJSUA_CALL_MEDIA_ACTIVE ||
+			info.media_status == PJSUA_CALL_MEDIA_REMOTE_HOLD) {
+			pjsua_conf_disconnect(info.conf_slot, 0);
+			pjsua_conf_disconnect(0, info.conf_slot);
+			if (info.media_status != PJSUA_CALL_MEDIA_LOCAL_HOLD) {
+				pjsua_call_set_hold(call_ids[i], NULL);
+			}
+		}
+	}
+}
+
 bool msip_call_answer(pjsua_call_id call_id)
 {
 	if (pjsua_var.state != PJSUA_STATE_RUNNING) {
 		return false;
 	}
+	// Answer the requested call when the caller supplied an explicit id.
+	// The old implementation ignored its argument and answered the first
+	// incoming call, which is wrong once several calls ring together.
+	if (call_id >= 0 && call_id < (int)PJSUA_MAX_CALLS && pjsua_call_is_active(call_id)) {
+		pjsua_call_info explicit_info;
+		if (pjsua_call_get_info(call_id, &explicit_info) == PJ_SUCCESS &&
+			explicit_info.role == PJSIP_ROLE_UAS &&
+			(explicit_info.state == PJSIP_INV_STATE_INCOMING ||
+			 explicit_info.state == PJSIP_INV_STATE_EARLY)) {
+			CWnd *hWnd = AfxGetApp()->m_pMainWnd;
+			if (hWnd) {
+				hWnd->PostMessage(UM_CALL_ANSWER, (WPARAM)call_id, NULL);
+				return true;
+			}
+		}
+	}
 	pjsua_call_id call_ids[PJSUA_MAX_CALLS];
 	unsigned calls_count = PJSUA_MAX_CALLS;
-	unsigned calls_count_cmp = 0;
 	if (pjsua_enum_calls(call_ids, &calls_count) == PJ_SUCCESS) {
 		for (unsigned i = 0; i < calls_count; ++i) {
 			pjsua_call_info call_info;
