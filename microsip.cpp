@@ -424,10 +424,10 @@ BOOL CmicrosipApp::InitInstance()
 		? AppUpdate::ChannelBeta : AppUpdate::ChannelStable);
 
 	// MaxCall Login Dialog
-	if (lstrcmp(theApp.m_lpCmdLine, _T("/minimized")) != 0
-		&& lstrcmp(theApp.m_lpCmdLine, _T("/hidden")) != 0
-		&& lstrcmp(theApp.m_lpCmdLine, _T("/exit")) != 0
-		&& lstrcmp(theApp.m_lpCmdLine, _T("/reset")) != 0
+	if (_tcsstr(theApp.m_lpCmdLine, _T("/minimized")) == NULL
+		&& _tcsstr(theApp.m_lpCmdLine, _T("/hidden")) == NULL
+		&& _tcsstr(theApp.m_lpCmdLine, _T("/exit")) == NULL
+		&& _tcsstr(theApp.m_lpCmdLine, _T("/reset")) == NULL
 		) {
 		LoginWebDlg loginDlg;
 		INT_PTR loginResult = loginDlg.DoModal();
