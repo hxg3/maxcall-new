@@ -334,6 +334,7 @@ struct call_user_data
 	CString userAgent;
 	CString diversion;
 	CString callerID;
+	CString callKey;
 	CString commands;
 	CString reason;
 	bool inConference;

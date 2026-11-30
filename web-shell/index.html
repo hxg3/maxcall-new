@@ -75,6 +75,16 @@
     <!-- Incoming call bars — one independent bar per simultaneous call -->
     <div id="incomingBars" class="flex flex-col"></div>
 
+    <!-- Shared queue — every waiting caller, mirrored from Asterisk AMI -->
+    <section id="queuePanel" class="hidden border-b border-slate-100 bg-slate-50/70 px-3 py-2" aria-label="Waiting callers">
+      <div class="mb-1.5 flex items-center justify-between">
+        <span class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Waiting callers</span>
+        <span id="queueCount" class="rounded-full bg-slate-200 px-1.5 text-[10px] font-bold text-slate-600">0</span>
+      </div>
+      <div id="queueList" class="flex flex-col gap-1" role="list" aria-live="polite"></div>
+      <p id="queueEmpty" class="text-[11px] text-slate-400">No callers waiting</p>
+    </section>
+
     <!-- Outgoing call banner -->
     <div id="outgoingBanner" class="hidden items-center justify-between gap-2 border-b border-slate-100 bg-sky-50 px-3 py-2">
       <div class="flex min-w-0 items-center gap-2">

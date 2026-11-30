@@ -146,6 +146,7 @@ MainShellDlg::MainShellDlg(CWnd* pParent)
 	m_webInitAttempts = 0;
 	m_pageReady = false;
 	m_minPin = false;
+	m_queueBusy = false;
 	m_lastCallId = PJSUA_INVALID_ID;
 	m_feedbackOffset = 0;
 }
@@ -186,6 +187,7 @@ BEGIN_MESSAGE_MAP(MainShellDlg, CBaseDialog)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_ACTION, &MainShellDlg::OnShellFeedbackAction)
 	ON_MESSAGE(WM_SHELL_CALLER_INFO, &MainShellDlg::OnShellCallerInfo)
 	ON_MESSAGE(WM_SHELL_AGENTS_RESULT, &MainShellDlg::OnShellAgents)
+	ON_MESSAGE(WM_SHELL_QUEUE_RESULT, &MainShellDlg::OnShellQueue)
 	ON_MESSAGE(WM_SHELL_XFER_SLOT_RESULT, &MainShellDlg::OnShellXferSlot)
 END_MESSAGE_MAP()
 
@@ -326,6 +328,9 @@ LRESULT MainShellDlg::OnShellReady(WPARAM wParam, LPARAM lParam)
 	if (dbg) { fprintf(dbg, "shell: webview-ready\n"); fclose(dbg); }
 	m_pageReady = true;
 	PushSnapshot();
+	KillTimer(3);
+	SetTimer(3, 1000, NULL);
+	FetchQueue();
 	return 0;
 }
 
@@ -766,12 +771,19 @@ void MainShellDlg::BringToFront()
 	}
 }
 
-void MainShellDlg::PushIncomingCall(const CString& number, const CString& name, pjsua_call_id call_id)
+void MainShellDlg::PushIncomingCall(const CString& number, const CString& name, pjsua_call_id call_id, const CString& callKey)
 {
 	CString js;
-	js.Format(_T("onIncomingCall('%s', '%s', %d)"),
-		EscapeJs(number), EscapeJs(name), call_id);
+	js.Format(_T("onIncomingCall('%s', '%s', %d, '%s')"),
+		EscapeJs(number), EscapeJs(name), call_id, EscapeJs(callKey));
 	ExecuteShellScript(js);
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) {
+			fprintf(f, "[call] shell incoming id=%d key=%ls\n", call_id, (LPCTSTR)callKey);
+			fclose(f);
+		}
+	}
 	FetchCallerInfo(call_id, number);
 }
 
@@ -1045,6 +1057,52 @@ LRESULT MainShellDlg::OnShellAgents(WPARAM wParam, LPARAM lParam)
 	return 0;
 }
 
+void MainShellDlg::FetchQueue()
+{
+	if (!IsWindow(m_hWnd) || m_queueBusy) {
+		return;
+	}
+	CString username = accountSettings.agentLoginName;
+	if (username.IsEmpty()) username = accountSettings.account.username;
+	CString password = accountSettings.account.password;
+	if (username.IsEmpty() || password.IsEmpty()) {
+		return;
+	}
+	m_queueBusy = true;
+	CString url = _T("http://maxcall.local:3001/api/live/callers");
+	if (!m_queueVersion.IsEmpty()) {
+		url += _T("?since=") + m_queueVersion;
+	}
+	CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
+	URLGetAsync(url, m_hWnd, WM_SHELL_QUEUE_RESULT, false, _T(""), headers);
+}
+
+LRESULT MainShellDlg::OnShellQueue(WPARAM wParam, LPARAM lParam)
+{
+	URLGetAsyncData* result = (URLGetAsyncData*)wParam;
+	m_queueBusy = false;
+	if (!result || result->statusCode < 200 || result->statusCode >= 300 || result->body.IsEmpty()) {
+		if (result) delete result;
+		return 0;
+	}
+	wchar_t* ucs2 = NULL;
+	Utf8DecodeCP((char*)(LPCSTR)result->body, CP_UTF8, &ucs2);
+	if (ucs2) {
+		CString json(ucs2);
+		free(ucs2);
+		Json::Value root;
+		Json::Reader reader;
+		if (reader.parse((LPCTSTR)json, root) && root.isMember("version")) {
+			m_queueVersion = CString(root["version"].asString().c_str());
+		}
+		CString js;
+		js.Format(_T("onQueueSnapshot(%s)"), (LPCTSTR)json);
+		ExecuteShellScript(js);
+	}
+	delete result;
+	return 0;
+}
+
 LRESULT MainShellDlg::OnShellXferSlot(WPARAM wParam, LPARAM lParam)
 {
 	URLGetAsyncData* result = (URLGetAsyncData*)wParam;
@@ -1224,6 +1282,10 @@ void MainShellDlg::OnTimer(UINT_PTR nIDEvent)
 		FetchHistory();
 		return;
 	}
+	if (nIDEvent == 3) {
+		FetchQueue();
+		return;
+	}
 	CDialog::OnTimer(nIDEvent);
 }
 
@@ -1289,6 +1351,7 @@ void MainShellDlg::Restore()
 void MainShellDlg::OnClose()
 {
 	// إخفاء للدرج فقط — النافذة الكلاسيكية لا تظهر أبداً في الوضع الحديث
+	KillTimer(3);
 	ShowWindow(SW_HIDE);
 }
 

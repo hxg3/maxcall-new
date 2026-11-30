@@ -912,6 +912,23 @@ static void on_incoming_call(pjsua_acc_id acc, pjsua_call_id call_id,
 				user_data->userAgent = MSIP::PjToStr(&hsr->hvalue, true);
 			}
 			// -- end user agent
+			// -- maxcall identity: injected by Asterisk Queue pre-dial b() handler.
+			// Stable across devices, unlike the local pjsua_call_id.
+			const pj_str_t headerCallKey = { "X-MaxCall-Key", 13 };
+			hsr = (pjsip_generic_string_hdr*)pjsip_msg_find_hdr_by_name(rdata->msg_info.msg, &headerCallKey, NULL);
+			if (hsr) {
+				user_data->callKey = MSIP::PjToStr(&hsr->hvalue, true);
+				user_data->callKey.Trim();
+			}
+			// -- end maxcall identity
+			{
+				FILE* f = fopen("maxcall_debug.log", "a");
+				if (f) {
+					fprintf(f, "[call] id=%d key=%ls remote=%ls\n", call_info->id,
+						(LPCTSTR)user_data->callKey, (LPCTSTR)sipuri.user);
+					fclose(f);
+				}
+			}
 			bool autoAnswer = false;
 			int autoAnswerDelay = accountSettings.autoAnswerDelay;
 			if (accountSettings.autoAnswer == _T("all")) {
@@ -1081,7 +1098,7 @@ LRESULT CmainDlg::onIncomingCall(WPARAM wParam, LPARAM lParam)
 		mainShellDlg->BringToFront();
 		if (mainShellDlg->IsWebViewReady()) {
 			CString shellNumber = !sipuri.user.IsEmpty() ? sipuri.user : sipuri.domain;
-			mainShellDlg->PushIncomingCall(shellNumber, user_data->name, call_info->id);
+			mainShellDlg->PushIncomingCall(shellNumber, user_data->name, call_info->id, user_data->callKey);
 		}
 	}
 
