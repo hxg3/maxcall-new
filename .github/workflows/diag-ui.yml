@@ -1,0 +1,79 @@
+name: Temporary UI/call diagnostic (runner only)
+on:
+  workflow_dispatch:
+
+jobs:
+  ui:
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 8
+    env:
+      MIRROR: "http://maxcall.local:3001/updates"
+      BETA_EXE: "C:\\maxcall\\beta\\MaxCall-beta.exe"
+      MC_PASS: ${{ secrets.MAXCALL_HUSSEIN_PASS }}
+    steps:
+      - name: Run beta client as test extension 104
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ws = $env:GITHUB_WORKSPACE
+          $out = Join-Path $ws "ui-diag.txt"
+          "server=104" | Out-File $out
+
+          $ini = Join-Path $ws "MaxCall.ini"
+          @"
+[Settings]
+accountId=1
+updateChannel=1
+updateBaseUrl=http://maxcall.local:3001/updates
+multiCallMode=1
+callWaiting=1
+maxConcurrentCalls=0
+singleMode=1
+autoAnswer=all
+autoAnswerDelay=0
+enableLocalAccount=0
+[Account1]
+label=runner-test-104
+server=maxcall.local
+domain=maxcall.local
+username=104
+password=$env:MC_PASS
+displayName=hussein
+"@ | Out-File -FilePath $ini -Encoding utf8
+
+          $exe = Join-Path $ws "beta-ui.exe"
+          if (Test-Path $env:BETA_EXE) {
+            Copy-Item $env:BETA_EXE $exe -Force
+          } else {
+            Invoke-WebRequest "$($env:MIRROR)/MaxCall-beta.exe" -OutFile $exe -UseBasicParsing
+          }
+          $log = Join-Path $ws "maxcall_debug.log"
+          if (Test-Path $log) { Remove-Item $log -Force }
+          $p = Start-Process -FilePath $exe -ArgumentList "/minimized","--diag-transfer" `
+            -WorkingDirectory $ws -PassThru
+          Start-Sleep -Seconds 100
+          if (Test-Path $log) {
+            Get-Content $log | Select-Object -Last 220 | Out-File -Append $out
+          } else {
+            "(no log)" | Out-File -Append $out
+          }
+          if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+
+      - name: Cleanup test traces
+        if: always()
+        shell: powershell
+        run: |
+          $ws = $env:GITHUB_WORKSPACE
+          foreach ($f in @("MaxCall.ini","maxcall_debug.log","beta-ui.exe")) {
+            $p = Join-Path $ws $f
+            if (Test-Path $p) { Remove-Item $p -Force }
+          }
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-diag
+          path: ui-diag.txt
+          if-no-files-found: warn
+          retention-days: 1
