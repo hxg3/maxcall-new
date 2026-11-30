@@ -1069,19 +1069,13 @@ void MainShellDlg::FetchQueue()
 		return;
 	}
 	m_queueBusy = true;
-	CString url = _T("http://maxcall.local:3001/api/live/callers");
-	if (!m_queueVersion.IsEmpty()) {
-		url += _T("?since=") + m_queueVersion;
-	}
 	{
 		FILE* f = fopen("maxcall_debug.log", "a");
-		if (f) {
-			fprintf(f, "[queue] request since=%ls\n", (LPCTSTR)m_queueVersion);
-			fclose(f);
-		}
+		if (f) { fprintf(f, "[queue] request\n"); fclose(f); }
 	}
 	CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
-	URLGetAsync(url, m_hWnd, WM_SHELL_QUEUE_RESULT, false, _T(""), headers);
+	URLGetAsync(_T("http://maxcall.local:3001/api/live/callers"), m_hWnd,
+		WM_SHELL_QUEUE_RESULT, false, _T(""), headers);
 }
 
 LRESULT MainShellDlg::OnShellQueue(WPARAM wParam, LPARAM lParam)
@@ -1102,19 +1096,13 @@ LRESULT MainShellDlg::OnShellQueue(WPARAM wParam, LPARAM lParam)
 	}
 	wchar_t* ucs2 = NULL;
 	Utf8DecodeCP((char*)(LPCSTR)result->body, CP_UTF8, &ucs2);
-	if (ucs2) {
-		CString json(ucs2);
-		free(ucs2);
-		Json::Value root;
-		Json::Reader reader;
-		std::string utf8 = CT2A(json, CP_UTF8);
-		if (reader.parse(utf8, root) && root.isMember("version")) {
-			m_queueVersion = CString(root["version"].asString().c_str());
-		}
-		CString js;
-		js.Format(_T("onQueueSnapshot(%s)"), (LPCTSTR)json);
-		ExecuteShellScript(js);
-	}
+	CString json = ucs2 ? CString(ucs2) : CString(_T("{\"ok\":false}"));
+	if (ucs2) free(ucs2);
+	// Same proven path as onAvailableAgents: pass the JSON object literal
+	// straight into WebView2. No jsoncpp parsing on the UI thread.
+	CString js;
+	js.Format(_T("onQueueSnapshot(%s)"), (LPCTSTR)json);
+	ExecuteShellScript(js);
 	delete result;
 	return 0;
 }
