@@ -53,6 +53,7 @@ jobs:
             "(no log)" | Out-File -Append $out
           }
           if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          if (Test-Path $ini) { Copy-Item $ini (Join-Path $ws "saved.ini") -Force }
 
       - name: Cleanup test traces
         if: always()
@@ -69,6 +70,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ui-diag
-          path: ui-diag.txt
+          path: |
+            ui-diag.txt
+            saved.ini
           if-no-files-found: warn
           retention-days: 1
