@@ -1092,7 +1092,8 @@ LRESULT MainShellDlg::OnShellQueue(WPARAM wParam, LPARAM lParam)
 		free(ucs2);
 		Json::Value root;
 		Json::Reader reader;
-		if (reader.parse((LPCTSTR)json, root) && root.isMember("version")) {
+		std::string utf8 = CT2A(json, CP_UTF8);
+		if (reader.parse(utf8, root) && root.isMember("version")) {
 			m_queueVersion = CString(root["version"].asString().c_str());
 		}
 		CString js;
