@@ -21,7 +21,7 @@ jobs:
           $exe = Join-Path $ws "beta-ui.exe"
           Invoke-WebRequest "$($env:MIRROR)/MaxCall-beta.exe" -OutFile $exe -UseBasicParsing
           $encFile = Join-Path $ws "encrypted_pass.txt"
-          $env:MAXCALL_UI_PASS = $env:MC_PASS
+          $env:MAXCALL_UI_PASS = $env:MC_PASS.Trim()
           $encProc = Start-Process -FilePath $exe -ArgumentList "--diag-encrypt" `
             -WorkingDirectory $ws -Wait -PassThru -NoNewWindow
           $enc = ""
