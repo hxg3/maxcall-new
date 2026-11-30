@@ -1073,6 +1073,13 @@ void MainShellDlg::FetchQueue()
 	if (!m_queueVersion.IsEmpty()) {
 		url += _T("?since=") + m_queueVersion;
 	}
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) {
+			fprintf(f, "[queue] request since=%ls\n", (LPCTSTR)m_queueVersion);
+			fclose(f);
+		}
+	}
 	CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
 	URLGetAsync(url, m_hWnd, WM_SHELL_QUEUE_RESULT, false, _T(""), headers);
 }
@@ -1081,6 +1088,14 @@ LRESULT MainShellDlg::OnShellQueue(WPARAM wParam, LPARAM lParam)
 {
 	URLGetAsyncData* result = (URLGetAsyncData*)wParam;
 	m_queueBusy = false;
+	{
+		FILE* f = fopen("maxcall_debug.log", "a");
+		if (f) {
+			fprintf(f, "[queue] response status=%d len=%d\n",
+				result ? result->statusCode : 0, result ? result->body.GetLength() : 0);
+			fclose(f);
+		}
+	}
 	if (!result || result->statusCode < 200 || result->statusCode >= 300 || result->body.IsEmpty()) {
 		if (result) delete result;
 		return 0;
