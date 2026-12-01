@@ -168,7 +168,8 @@ function _renderTransferAgents() {
 function _renderIncomingBar(bar, meta) {
   const num = String(meta.number || '');
   const nm = String(meta.name || '');
-  const displayName = (meta.info && meta.info.name) || nm;
+  const isTransfer = /^(from|xfer)/i.test(nm);
+  const displayName = isTransfer ? nm : ((meta.info && meta.info.name) || nm);
   if (meta.snoozed) {
     bar.className = 'flex w-full items-center justify-between gap-2 border-b border-amber-200 bg-amber-100/70 px-3 py-1.5 text-left active:bg-amber-100';
     bar.innerHTML =
@@ -186,7 +187,7 @@ function _renderIncomingBar(bar, meta) {
     '<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">' +
       '<span class="flex h-7 w-7 shrink-0 animate-pulse items-center justify-center rounded-full bg-brand text-white">' + _PHONE_SVG + '</span>' +
       (displayName ? '<span class="max-w-[46%] truncate text-[11px] font-semibold text-slate-700" dir="ltr" data-name>' + _esc(displayName) + '</span>' : '<span data-name></span>') +
-      (nm && /^xfer/i.test(nm) && nm !== displayName ? '<span class="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">' + _esc(nm) + '</span>' : '') +
+      (isTransfer ? '<span class="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">' + _esc(nm) + '</span>' : '') +
       '<span class="shrink-0 text-[11px] text-slate-500" dir="ltr" data-number>' + _esc(num) + '</span>' +
       (meta.infoPending ? _CALL_SPINNER : '') +
       '<span class="flex shrink-0 flex-wrap gap-1" data-info>' + _incomingChips(meta.info) + '</span>' +
@@ -498,41 +499,45 @@ const MaxCallBridge = {
   onCallState(callId, state, number, name) {
     const num = String(number || '');
     const nm = String(name || '');
-    _currentCallId = Number(callId ?? _currentCallId);
+    const id = Number(callId ?? _currentCallId);
+    // A held call must not steal the focused tile from the active one.
+    if (state !== 'held') _currentCallId = id;
 
-    if (!_callMeta.has(_currentCallId)) {
+    if (!_callMeta.has(id)) {
       const direction = _lastDialed && num && _lastDialed === num ? 'out' : (_lastDialed ? 'out' : 'in');
-      _callMeta.set(_currentCallId, { number: num, name: nm, direction, wasActive: false });
+      _callMeta.set(id, { number: num, name: nm, direction, wasActive: false });
     }
-    const meta = _callMeta.get(_currentCallId);
+    const meta = _callMeta.get(id);
     if (num) meta.number = num;
     if (nm) meta.name = nm;
     meta.state = state;
 
     // Dedupe: PJSUA repeats identical transitions; ignore exact repeats.
-    if (_currentCallId === _lastStateCall && state === _lastState) return;
-    _lastStateCall = _currentCallId;
+    if (id === _lastStateCall && state === _lastState) return;
+    _lastStateCall = id;
     _lastState = state;
 
     const bar = document.getElementById('activeCallBar');
     const acNum = document.getElementById('acNumber');
     const acName = document.getElementById('acName');
     const acState = document.getElementById('acState');
-    if (acNum) acNum.textContent = meta.number || num || '—';
-    if (acName) acName.textContent = meta.name || nm || 'Unknown';
-    if (acState) acState.textContent = state;
+    if (state !== 'held') {
+      if (acNum) acNum.textContent = meta.number || num || '—';
+      if (acName) acName.textContent = meta.name || nm || 'Unknown';
+      if (acState) acState.textContent = state;
+    }
 
     if (state === 'active') {
       meta.wasActive = true;
-      _activeCallIds.add(_currentCallId);
+      _activeCallIds.add(id);
       _inCall = true;
       bar?.classList.remove('hidden');
       _setHoldUI(false);
-      _removeIncomingBar(_currentCallId);
+      _removeIncomingBar(id);
       _hideOutgoing();
       _startTimer();
     } else if (state === 'held') {
-      _activeCallIds.add(_currentCallId);
+      _activeCallIds.add(id);
       _inCall = true;
       bar?.classList.remove('hidden');
       _setHoldUI(true);
@@ -697,9 +702,9 @@ const MaxCallBridge = {
     host.innerHTML = others.map((id) => {
       const meta = _callMeta.get(id) || {};
       const held = meta.state === 'held';
-      return '<div data-call-id="' + Number(id) + '" class="flex items-center justify-between gap-2 rounded-xl bg-white px-2.5 py-1.5 ring-1 ring-slate-200">' +
-        '<span class="flex min-w-0 items-center gap-2"><span class="truncate text-[11px] font-semibold text-slate-700">' + _esc(meta.name || 'Unknown') + '</span>' +
-        '<span class="shrink-0 text-[11px] text-slate-500" dir="ltr">' + _esc(meta.number || '') + '</span></span>' +
+      return '<div data-call-id="' + Number(id) + '" class="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-0.5 ring-1 ring-slate-200">' +
+        '<span class="flex min-w-0 items-center gap-1.5"><span class="truncate text-[10px] font-semibold text-slate-600">' + _esc(meta.name || 'Unknown') + '</span>' +
+        '<span class="shrink-0 text-[10px] text-slate-400" dir="ltr">' + _esc(meta.number || '') + '</span></span>' +
         '<span class="flex shrink-0 items-center gap-1"><span class="text-[10px] text-slate-400">' + (held ? 'Held' : 'Active') + '</span>' +
         '<button type="button" data-held-action="' + (held ? 'resume' : 'hold') + '" data-call-id="' + Number(id) + '" title="' + (held ? 'Resume' : 'Hold') + '" aria-label="' + (held ? 'Resume' : 'Hold') + '" class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95">' + _PHONE_SVG + '</button>' +
         '<button type="button" data-held-action="hangup" data-call-id="' + Number(id) + '" title="Hangup" aria-label="Hangup" class="flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white active:scale-95">' + _HANGUP_SVG + '</button></span></div>';

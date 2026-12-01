@@ -199,16 +199,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
               <span id="acTimer" class="font-mono text-[11px] text-slate-500" dir="ltr">0:00</span>
             </div>
           </div>
-          <div class="mt-2 flex items-center justify-center gap-2">
-            <button id="btnHold" title="Hold" aria-label="Hold" class="flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-600 ring-1 ring-slate-200 active:scale-95">
+          <div class="mt-2 flex items-center gap-1.5">
+            <button id="btnHold" title="Hold" aria-label="Hold" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-slate-600 ring-1 ring-slate-200 active:scale-95">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M9 5v14M15 5v14"/></svg>
             </button>
-            <button id="btnHangup" title="Hangup" aria-label="Hangup" class="flex h-8 w-8 items-center justify-center rounded-full bg-rose-500 text-white active:scale-95">
+            <button id="btnHangup" title="Hangup" aria-label="Hangup" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-500 text-white active:scale-95">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M10.7 13.3a16 16 0 0 1-2.7-2.7l1.3-1.3a2 2 0 0 0 .5-2.1c-.3-.9-.6-1.9-.7-2.9a2 2 0 0 0-2-1.7H4.1a2 2 0 0 0-2 2.1c.1 1.4.5 2.8 1 4.1m6.6 9.6c1.3.5 2.7.9 4.1 1a2 2 0 0 0 2.1-2v-2.9a2 2 0 0 0-1.7-2c-1-.1-2-.4-2.9-.7a2 2 0 0 0-2.1.5l-.5.5"/><path d="m2 2 20 20"/></svg>
             </button>
-          </div>
-          <div class="mt-1.5 flex gap-1.5">
-            <input id="transferTarget" dir="ltr" inputmode="tel" placeholder="Transfer to…" class="w-full select-text rounded-xl bg-white px-2.5 py-1.5 text-xs outline-none ring-1 ring-slate-200 placeholder:text-slate-400 focus:ring-teal-500" />
+            <input id="transferTarget" dir="ltr" inputmode="tel" placeholder="Transfer to…" class="min-w-0 flex-1 select-text rounded-lg bg-white px-2 py-1.5 text-[11px] outline-none ring-1 ring-slate-200 placeholder:text-slate-400 focus:ring-teal-500" />
             <button id="btnTransfer" title="Transfer" aria-label="Transfer" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-800 text-white active:scale-95">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>
             </button>
@@ -539,7 +537,8 @@ function _renderTransferAgents() {
 function _renderIncomingBar(bar, meta) {
   const num = String(meta.number || '');
   const nm = String(meta.name || '');
-  const displayName = (meta.info && meta.info.name) || nm;
+  const isTransfer = /^(from|xfer)/i.test(nm);
+  const displayName = isTransfer ? nm : ((meta.info && meta.info.name) || nm);
   if (meta.snoozed) {
     bar.className = 'flex w-full items-center justify-between gap-2 border-b border-amber-200 bg-amber-100/70 px-3 py-1.5 text-left active:bg-amber-100';
     bar.innerHTML =
@@ -557,7 +556,7 @@ function _renderIncomingBar(bar, meta) {
     '<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">' +
       '<span class="flex h-7 w-7 shrink-0 animate-pulse items-center justify-center rounded-full bg-brand text-white">' + _PHONE_SVG + '</span>' +
       (displayName ? '<span class="max-w-[46%] truncate text-[11px] font-semibold text-slate-700" dir="ltr" data-name>' + _esc(displayName) + '</span>' : '<span data-name></span>') +
-      (nm && /^xfer/i.test(nm) && nm !== displayName ? '<span class="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">' + _esc(nm) + '</span>' : '') +
+      (isTransfer ? '<span class="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">' + _esc(nm) + '</span>' : '') +
       '<span class="shrink-0 text-[11px] text-slate-500" dir="ltr" data-number>' + _esc(num) + '</span>' +
       (meta.infoPending ? _CALL_SPINNER : '') +
       '<span class="flex shrink-0 flex-wrap gap-1" data-info>' + _incomingChips(meta.info) + '</span>' +
@@ -869,41 +868,45 @@ const MaxCallBridge = {
   onCallState(callId, state, number, name) {
     const num = String(number || '');
     const nm = String(name || '');
-    _currentCallId = Number(callId ?? _currentCallId);
+    const id = Number(callId ?? _currentCallId);
+    // A held call must not steal the focused tile from the active one.
+    if (state !== 'held') _currentCallId = id;
 
-    if (!_callMeta.has(_currentCallId)) {
+    if (!_callMeta.has(id)) {
       const direction = _lastDialed && num && _lastDialed === num ? 'out' : (_lastDialed ? 'out' : 'in');
-      _callMeta.set(_currentCallId, { number: num, name: nm, direction, wasActive: false });
+      _callMeta.set(id, { number: num, name: nm, direction, wasActive: false });
     }
-    const meta = _callMeta.get(_currentCallId);
+    const meta = _callMeta.get(id);
     if (num) meta.number = num;
     if (nm) meta.name = nm;
     meta.state = state;
 
     // Dedupe: PJSUA repeats identical transitions; ignore exact repeats.
-    if (_currentCallId === _lastStateCall && state === _lastState) return;
-    _lastStateCall = _currentCallId;
+    if (id === _lastStateCall && state === _lastState) return;
+    _lastStateCall = id;
     _lastState = state;
 
     const bar = document.getElementById('activeCallBar');
     const acNum = document.getElementById('acNumber');
     const acName = document.getElementById('acName');
     const acState = document.getElementById('acState');
-    if (acNum) acNum.textContent = meta.number || num || '—';
-    if (acName) acName.textContent = meta.name || nm || 'Unknown';
-    if (acState) acState.textContent = state;
+    if (state !== 'held') {
+      if (acNum) acNum.textContent = meta.number || num || '—';
+      if (acName) acName.textContent = meta.name || nm || 'Unknown';
+      if (acState) acState.textContent = state;
+    }
 
     if (state === 'active') {
       meta.wasActive = true;
-      _activeCallIds.add(_currentCallId);
+      _activeCallIds.add(id);
       _inCall = true;
       bar?.classList.remove('hidden');
       _setHoldUI(false);
-      _removeIncomingBar(_currentCallId);
+      _removeIncomingBar(id);
       _hideOutgoing();
       _startTimer();
     } else if (state === 'held') {
-      _activeCallIds.add(_currentCallId);
+      _activeCallIds.add(id);
       _inCall = true;
       bar?.classList.remove('hidden');
       _setHoldUI(true);
@@ -1068,9 +1071,9 @@ const MaxCallBridge = {
     host.innerHTML = others.map((id) => {
       const meta = _callMeta.get(id) || {};
       const held = meta.state === 'held';
-      return '<div data-call-id="' + Number(id) + '" class="flex items-center justify-between gap-2 rounded-xl bg-white px-2.5 py-1.5 ring-1 ring-slate-200">' +
-        '<span class="flex min-w-0 items-center gap-2"><span class="truncate text-[11px] font-semibold text-slate-700">' + _esc(meta.name || 'Unknown') + '</span>' +
-        '<span class="shrink-0 text-[11px] text-slate-500" dir="ltr">' + _esc(meta.number || '') + '</span></span>' +
+      return '<div data-call-id="' + Number(id) + '" class="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-0.5 ring-1 ring-slate-200">' +
+        '<span class="flex min-w-0 items-center gap-1.5"><span class="truncate text-[10px] font-semibold text-slate-600">' + _esc(meta.name || 'Unknown') + '</span>' +
+        '<span class="shrink-0 text-[10px] text-slate-400" dir="ltr">' + _esc(meta.number || '') + '</span></span>' +
         '<span class="flex shrink-0 items-center gap-1"><span class="text-[10px] text-slate-400">' + (held ? 'Held' : 'Active') + '</span>' +
         '<button type="button" data-held-action="' + (held ? 'resume' : 'hold') + '" data-call-id="' + Number(id) + '" title="' + (held ? 'Resume' : 'Hold') + '" aria-label="' + (held ? 'Resume' : 'Hold') + '" class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95">' + _PHONE_SVG + '</button>' +
         '<button type="button" data-held-action="hangup" data-call-id="' + Number(id) + '" title="Hangup" aria-label="Hangup" class="flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white active:scale-95">' + _HANGUP_SVG + '</button></span></div>';
