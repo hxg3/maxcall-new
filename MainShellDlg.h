@@ -18,6 +18,7 @@ struct ICoreWebView2Environment;
 #define WM_SHELL_CALLER_INFO (WM_USER + 118)
 #define WM_SHELL_AGENTS_RESULT (WM_USER + 119)
 #define WM_SHELL_XFER_SLOT_RESULT (WM_USER + 120)
+#define WM_SHELL_MISSED_RESULT (WM_USER + 121)
 
 // MainShellDlg — النافذة الرئيسية الحديثة (WebView2 Shell).
 // تستضيف web-shell/ المضمّنة (IDR_MAIN_SHELL_HTML) بملء العميل،
@@ -49,6 +50,7 @@ public:
 	void FetchHistory();
 	void FetchAvailableAgents();
 	void FetchFeedbackQueue(int offset = 0);
+	void FetchMissedTasks();
 	void FetchFeedbackMy();
 	void PushSnapshot();
 	void PushSoundDevices();
@@ -70,6 +72,7 @@ protected:
 	afx_msg LRESULT OnShellMessage(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellHistory(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellFeedbackResult(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnShellMissedResult(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellFeedbackMy(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellFeedbackAction(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellCallerInfo(WPARAM wParam, LPARAM lParam);

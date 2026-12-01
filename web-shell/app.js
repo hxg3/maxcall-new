@@ -472,6 +472,9 @@ const MaxCallBridge = {
    */
   feedbackSkip(taskId) { _postToNative({ action: 'feedbackSkip', taskId: String(taskId) }); },
 
+  /** Request missed-call callback tasks (Missed tab) from C++ (via the bridge → server). */
+  missedTasks() { _postToNative({ action: 'missedTasks' }); },
+
   // ---------- Receivers: C++ -> JS (called via ExecuteScript) ----------
 
   /**
@@ -1111,7 +1114,7 @@ function _confirmCall() {
  */
 function _switchTab(id) {
   if (_callConfirmOpen) _closeCallConfirm();
-  ['tabDial', 'tabContacts', 'tabFeedback'].forEach((t) => document.getElementById(t)?.classList.add('hidden'));
+  ['tabDial', 'tabContacts', 'tabFeedback', 'tabMissed'].forEach((t) => document.getElementById(t)?.classList.add('hidden'));
   document.getElementById(id)?.classList.remove('hidden');
   document.querySelectorAll('.tab-btn').forEach((b) => {
     const active = b.dataset.tab === id;
@@ -1124,6 +1127,7 @@ function _switchTab(id) {
   if (id === 'tabDial') document.getElementById('dialInput')?.focus();
   else if (id === 'tabContacts') document.getElementById('contactSearch')?.focus();
   else if (id === 'tabFeedback') { _fetchFeedbackQueue(); _fetchFeedbackMy(); }
+  else if (id === 'tabMissed') { _fetchMissedTasks(); }
 }
 
 /**
@@ -1664,7 +1668,75 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
   }
 
   /** Called by C++ via ExecuteScript when the due-task queue arrives from the server. */
-  window.onFeedbackQueue = (jsonText, append) => {
+  const _MISSED_CALL_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg>';
+const _MISSED_INFO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
+
+/* ---- Missed callback tasks (Missed tab) ---- */
+let _missedTasks = [];
+function _fetchMissedTasks() { try { MaxCallBridge.missedTasks(); } catch (e) {} }
+function _setMissedCount(n) {
+  const b = document.getElementById('missedCountBadge');
+  if (!b) return;
+  b.textContent = n > 99 ? '99+' : String(n);
+  b.classList.toggle('hidden', !n);
+}
+function _renderMissedTasks(list) {
+  _missedTasks = Array.isArray(list) ? list : [];
+  const wrap = document.getElementById('missedList');
+  const empty = document.getElementById('missedEmpty');
+  if (!wrap) return;
+  wrap.innerHTML = _missedTasks.map(_missedCard).join('');
+  if (empty) empty.classList.toggle('hidden', _missedTasks.length > 0);
+  _wireMissed();
+}
+function _missedCard(t) {
+  const phone = _esc(String(t.phone || '').trim());
+  const name = _esc(t.name || t.caller_name || t.his_name || 'Unknown');
+  const when = _esc(String(t.missed_at || ''));
+  const his = [];
+  if (t.his_age) his.push(_esc(t.his_age) + 'y');
+  if (t.his_sex) his.push(_esc(t.his_sex));
+  if (t.his_nationality) his.push(_esc(t.his_nationality));
+  if (t.pat_id) his.push('#' + _esc(t.pat_id));
+  const attempts = (t.attempts || 0) + '/' + (t.max_attempts || 3);
+  return '<div class="rounded-2xl border border-slate-100 bg-white p-2.5" data-missed-id="' + _esc(String(t.id)) + '">'
+    + '<div class="flex items-center justify-between gap-2">'
+    + '<div class="min-w-0"><div class="truncate text-xs font-bold text-slate-800" data-name>' + name + '</div>'
+    + '<div class="truncate text-[10px] text-slate-500" dir="ltr">' + phone + '</div>'
+    + '<div class="truncate text-[10px] text-slate-400">Missed · ' + when + (his.length ? ' · ' + his.join(' · ') : '') + '</div>'
+    + '<div class="text-[10px] text-slate-400">callbacks ' + _esc(attempts) + (t.called_back_by ? ' · ' + _esc(t.called_back_by) : '') + '</div></div>'
+    + '<div class="flex shrink-0 items-center gap-1">'
+    + '<button type="button" data-mact="call" data-num="' + phone + '" title="Call" aria-label="Call" class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500 text-white active:scale-95">' + _MISSED_CALL_SVG + '</button>'
+    + '<button type="button" data-mact="popup" data-num="' + phone + '" title="Caller details" aria-label="Caller details" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 active:scale-95">' + _MISSED_INFO_SVG + '</button>'
+    + '</div></div></div>';
+}
+function _wireMissed() {
+  document.querySelectorAll('#missedList [data-mact]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const num = btn.dataset.num || '';
+      if (!num) return;
+      if (btn.dataset.mact === 'call') { makeCall(num); _switchTab('tabDial'); }
+      else if (btn.dataset.mact === 'popup') { MaxCallBridge.openPopup(num); }
+    });
+  });
+}
+/** C++ -> JS: missed callback tasks snapshot. */
+window.onMissedTasks = function (jsonText) {
+  let j = {};
+  try { j = JSON.parse(String(jsonText || '{}')); } catch { j = {}; }
+  const list = Array.isArray(j.data) ? j.data : [];
+  _renderMissedTasks(list);
+  _setMissedCount(j.total_open != null ? j.total_open : list.length);
+  const st = document.getElementById('missedStats');
+  if (st) {
+    st.innerHTML = '<span class="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-700">' + (j.total_open || 0) + ' open</span> '
+      + '<span class="rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700">' + (j.total_answered || 0) + ' answered</span> '
+      + '<span class="rounded-full bg-slate-100 px-2 py-0.5">' + (j.total_closed || 0) + ' closed</span> '
+      + '<span class="text-slate-400">· ' + (j.max_attempts || 3) + ' callbacks max</span>';
+  }
+};
+
+window.onFeedbackQueue = (jsonText, append) => {
     _renderFeedback(jsonText, append === true);
   };
 

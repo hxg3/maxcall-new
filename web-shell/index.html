@@ -95,6 +95,7 @@
     <nav class="flex gap-1 border-b border-slate-100 bg-white px-3 py-2" role="tablist" aria-label="Sections">
       <button id="tabBtnDial" role="tab" aria-controls="tabDial" data-tab="tabDial" class="tab-btn flex flex-1 items-center justify-center gap-1 rounded-full bg-brand px-2 py-1.5 text-xs font-bold text-white"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg><span>Dial</span></button>
       <button id="tabBtnContacts" role="tab" aria-controls="tabContacts" data-tab="tabContacts" class="tab-btn flex flex-1 items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-600"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Contacts</span></button>
+      <button id="tabBtnMissed" role="tab" aria-controls="tabMissed" data-tab="tabMissed" class="tab-btn flex flex-1 items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-600"><span class="relative inline-flex"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5.5C3 4.1 4.1 3 5.5 3h2L9.5 8 7.5 9.5a12 12 0 0 0 7 7L16 14.5l5 2v2c0 1.4-1.1 2.5-2.5 2.5C10.4 21 3 13.6 3 5.5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 4l16 16"/></svg><span id="missedCountBadge" class="hidden absolute -top-1.5 -right-2 min-w-[15px] rounded-full bg-rose-500 px-1 text-center text-[9px] font-bold leading-[15px] text-white ring-2 ring-white">0</span></span><span>Missed</span></button>
       <button id="tabBtnFeedback" role="tab" aria-controls="tabFeedback" data-tab="tabFeedback" class="tab-btn flex flex-1 items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-600"><span class="relative inline-flex"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 7h6m-6 4h4"/></svg><span id="feedbackCountBadge" class="hidden absolute -top-1.5 -right-2 min-w-[15px] rounded-full bg-rose-500 px-1 text-center text-[9px] font-bold leading-[15px] text-white ring-2 ring-white">0</span></span><span>Tasks</span></button>
     </nav>
 
@@ -216,6 +217,13 @@
           <span>Failed to load list</span>
           <button id="feedbackRetry" type="button" class="underline hover:text-rose-900">Retry</button>
         </div>
+      </section>
+
+      <!-- 4. Missed callbacks -->
+      <section id="tabMissed" role="tabpanel" class="hidden space-y-2">
+        <div id="missedStats" class="flex flex-wrap gap-1 text-[10px] text-slate-500"></div>
+        <div id="missedList" class="max-h-[340px] space-y-1.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"></div>
+        <p id="missedEmpty" class="rounded-2xl border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400">No missed calls today.</p>
       </section>
     </main>
 

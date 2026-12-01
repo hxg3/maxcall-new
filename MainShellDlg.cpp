@@ -182,6 +182,7 @@ BEGIN_MESSAGE_MAP(MainShellDlg, CBaseDialog)
 	ON_MESSAGE(WM_SHELL_MESSAGE, &MainShellDlg::OnShellMessage)
 	ON_MESSAGE(WM_SHELL_HISTORY, &MainShellDlg::OnShellHistory)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_RESULT, &MainShellDlg::OnShellFeedbackResult)
+	ON_MESSAGE(WM_SHELL_MISSED_RESULT, &MainShellDlg::OnShellMissedResult)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_MY, &MainShellDlg::OnShellFeedbackMy)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_ACTION, &MainShellDlg::OnShellFeedbackAction)
 	ON_MESSAGE(WM_SHELL_CALLER_INFO, &MainShellDlg::OnShellCallerInfo)
@@ -643,6 +644,10 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 	}
 	if (action == _T("feedbackMy")) {
 		FetchFeedbackMy();
+		return;
+	}
+	if (action == _T("missedTasks")) {
+		FetchMissedTasks();
 		return;
 	}
 	// الإجراءات (ادعاء / استجابة / تخطي) كلها POST على نفس النقاط، فتشترك في
@@ -1196,6 +1201,49 @@ void MainShellDlg::FetchFeedbackMy()
 	CString url = _T("http://maxcall.local:3001/api/feedback/my");
 	CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
 	URLGetAsync(url, m_hWnd, WM_SHELL_FEEDBACK_MY, false, _T(""), headers);
+}
+
+void MainShellDlg::FetchMissedTasks()
+{
+	if (!IsWindow(m_hWnd)) {
+		return;
+	}
+	CString username = accountSettings.agentLoginName;
+	if (username.IsEmpty()) username = accountSettings.account.username;
+	CString password = accountSettings.account.password;
+	if (username.IsEmpty() || password.IsEmpty()) {
+		return;
+	}
+	CString url = _T("http://maxcall.local:3001/api/missed-tasks?status=open&limit=200");
+	CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
+	URLGetAsync(url, m_hWnd, WM_SHELL_MISSED_RESULT, false, _T(""), headers);
+}
+
+LRESULT MainShellDlg::OnShellMissedResult(WPARAM wParam, LPARAM lParam)
+{
+	URLGetAsyncData* result = (URLGetAsyncData*)wParam;
+	if (result) {
+		if (result->statusCode >= 200 && result->statusCode < 300) {
+			CStringA bodyA = result->body;
+			if (!bodyA.IsEmpty()) {
+				wchar_t* ucs2 = NULL;
+				Utf8DecodeCP((char*)(LPCSTR)bodyA, CP_UTF8, &ucs2);
+				if (ucs2) {
+					CString js;
+					js.Format(_T("onMissedTasks('%s')"), EscapeJs(CString(ucs2)));
+					free(ucs2);
+					ExecuteShellScript(js);
+				}
+			}
+			else {
+				ExecuteShellScript(_T("onMissedTasks('{\"ok\":false,\"data\":[]}')"));
+			}
+		}
+		else {
+			ExecuteShellScript(_T("onMissedTasks('{\"ok\":false,\"data\":[]}')"));
+		}
+	}
+	return 0;
 }
 
 LRESULT MainShellDlg::OnShellFeedbackResult(WPARAM wParam, LPARAM lParam)
