@@ -281,6 +281,26 @@
     </div>
   </div>
 
+  <!-- #8088 sound settings card -->
+  <div id="soundPanel" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-4 shadow-xl">
+      <div class="mb-3 flex items-center justify-between">
+        <span class="text-sm font-bold text-slate-800">Sound devices</span>
+        <button id="btnSoundClose" type="button" title="Close" aria-label="Close" class="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100">✕</button>
+      </div>
+      <label class="mb-2 block text-[11px] font-bold text-slate-500">Ringing device
+        <select id="ringDevice" class="mt-1 w-full rounded-lg bg-slate-50 px-2 py-1.5 text-xs outline-none ring-1 ring-slate-200"></select>
+      </label>
+      <label class="mb-2 block text-[11px] font-bold text-slate-500">Call output device
+        <select id="callDevice" class="mt-1 w-full rounded-lg bg-slate-50 px-2 py-1.5 text-xs outline-none ring-1 ring-slate-200"></select>
+      </label>
+      <label class="block text-[11px] font-bold text-slate-500">Microphone
+        <select id="inputDevice" class="mt-1 w-full rounded-lg bg-slate-50 px-2 py-1.5 text-xs outline-none ring-1 ring-slate-200"></select>
+      </label>
+      <p class="mt-2 text-[10px] text-slate-400">A 1-second test tone plays on selection. Saved automatically.</p>
+    </div>
+  </div>
+
   <script src="./app.js"></script>
 </body>
 </html>

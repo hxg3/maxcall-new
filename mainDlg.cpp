@@ -635,7 +635,8 @@ static void on_call_media_state(pjsua_call_id call_id)
 		msip_conference_join(call_info);
 		pjsua_conf_connect(call_info->conf_slot, 0);
 		pjsua_conf_connect(0, call_info->conf_slot);
-		if (accountSettings.multiCallMode) {
+		if (accountSettings.multiCallMode &&
+			call_info->state == PJSIP_INV_STATE_CONFIRMED) {
 			msip_focus_call(call_info->id);
 		}
 		//--

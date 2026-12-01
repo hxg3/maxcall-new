@@ -168,8 +168,8 @@ function _renderTransferAgents() {
 function _renderIncomingBar(bar, meta) {
   const num = String(meta.number || '');
   const nm = String(meta.name || '');
-  const isTransfer = /^(from|xfer)/i.test(nm);
-  const displayName = isTransfer ? nm : ((meta.info && meta.info.name) || nm);
+  const isTransfer = /^(from|xfer)/i.test(nm) || /^(from|xfer)/i.test(String(meta.transferSource || ''));
+  const displayName = (meta.info && meta.info.name) || (isTransfer ? '' : nm) || num;
   if (meta.snoozed) {
     bar.className = 'flex w-full items-center justify-between gap-2 border-b border-amber-200 bg-amber-100/70 px-3 py-1.5 text-left active:bg-amber-100';
     bar.innerHTML =
@@ -310,6 +310,10 @@ const MaxCallBridge = {
   makeCall(number) {
     const num = String(number || '').trim();
     if (!num) return;
+    if (num === '#8088' || num === '8088') {
+      _postToNative({ action: 'openSoundSettings' });
+      return;
+    }
     _lastDialed = num;
     _postToNative({ action: 'makeCall', number: num });
   },
@@ -509,7 +513,10 @@ const MaxCallBridge = {
     }
     const meta = _callMeta.get(id);
     if (num) meta.number = num;
-    if (nm) meta.name = nm;
+    if (nm) {
+      if (/^(from|xfer)/i.test(nm)) meta.transferSource = nm;
+      else meta.name = nm;
+    }
     meta.state = state;
 
     // Dedupe: PJSUA repeats identical transitions; ignore exact repeats.
@@ -523,7 +530,7 @@ const MaxCallBridge = {
     const acState = document.getElementById('acState');
     if (state !== 'held') {
       if (acNum) acNum.textContent = meta.number || num || '—';
-      if (acName) acName.textContent = meta.name || nm || 'Unknown';
+      if (acName) acName.textContent = (meta.info && meta.info.name) || meta.name || meta.number || 'Unknown';
       if (acState) acState.textContent = state;
     }
 
@@ -566,7 +573,7 @@ const MaxCallBridge = {
         const other = _callMeta.get(_currentCallId);
         if (other) {
           if (acNum) acNum.textContent = other.number || '—';
-          if (acName) acName.textContent = other.name || 'Unknown';
+          if (acName) acName.textContent = (other.info && other.info.name) || other.name || other.number || 'Unknown';
           if (acState) acState.textContent = 'active';
         }
       } else {
@@ -603,7 +610,8 @@ const MaxCallBridge = {
 
     const meta = _callMeta.get(id) || { wasActive: false, info: null, snoozed: false, infoPending: true };
     meta.number = num;
-    meta.name = nm;
+    if (/^(from|xfer)/i.test(nm)) meta.transferSource = nm;
+    else meta.name = nm;
     meta.direction = 'in';
     if (key) meta.callKey = key;
     _callMeta.set(id, meta);
@@ -709,6 +717,32 @@ const MaxCallBridge = {
         '<button type="button" data-held-action="' + (held ? 'resume' : 'hold') + '" data-call-id="' + Number(id) + '" title="' + (held ? 'Resume' : 'Hold') + '" aria-label="' + (held ? 'Resume' : 'Hold') + '" class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95">' + _PHONE_SVG + '</button>' +
         '<button type="button" data-held-action="hangup" data-call-id="' + Number(id) + '" title="Hangup" aria-label="Hangup" class="flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white active:scale-95">' + _HANGUP_SVG + '</button></span></div>';
     }).join('');
+  },
+
+  /** Device list for the #8088 sound settings card. */
+  onSoundDevices(input) {
+    let data = input;
+    if (typeof data === 'string') {
+      try { data = JSON.parse(data || '{}'); } catch (err) { data = {}; }
+    }
+    if (!data || typeof data !== 'object') data = {};
+    const panel = document.getElementById('soundPanel');
+    if (!panel) return;
+    const devices = Array.isArray(data.devices) ? data.devices : [];
+    const fill = (id, selected, filter) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = devices.filter(filter).map((d) => {
+        const name = String(d.name || ('Device ' + d.index));
+        return '<option value="' + _esc(name) + '"' + (name === selected ? ' selected' : '') + '>' + _esc(name) + '</option>';
+      }).join('');
+    };
+    fill('ringDevice', String(data.ring || ''), (d) => d.output);
+    fill('callDevice', String(data.call || ''), (d) => d.output);
+    fill('inputDevice', String(data.input || ''), (d) => d.input);
+    panel.classList.remove('hidden');
+    panel.classList.add('flex');
+    _postToNative({ action: 'uiLog', text: 'sound devices=' + devices.length });
   },
 
   /**
@@ -1276,6 +1310,19 @@ function _wireUI() {
     _renderTransferAgents();
   });
 
+  // #8088 sound card — each change is saved and plays a 1s test tone.
+  ['ringDevice', 'callDevice', 'inputDevice'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('change', (e) => {
+      const kind = id === 'ringDevice' ? 'ring' : (id === 'inputDevice' ? 'input' : 'call');
+      _postToNative({ action: 'setSoundDevice', kind: kind, name: e.target.value });
+    });
+  });
+  document.getElementById('btnSoundClose')?.addEventListener('click', () => {
+    const panel = document.getElementById('soundPanel');
+    panel?.classList.add('hidden');
+    panel?.classList.remove('flex');
+  });
+
   // Held/other live calls — every action carries an explicit call id.
   document.getElementById('heldCalls')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-held-action]');
@@ -1382,6 +1429,7 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
   window.onCallHistory = (...a) => MaxCallBridge.onCallHistory(...a);
   window.onUpdateState = (...a) => MaxCallBridge.onUpdateState(...a);
   window.onAvailableAgents = (...a) => MaxCallBridge.onAvailableAgents(...a);
+  window.onSoundDevices = (...a) => MaxCallBridge.onSoundDevices(...a);
 
   /* ---------- feedback queue (via C++ bridge) ---------- */
   /** @type {Array<{id:number,phone:string,patient_name:string,visit_date:string,doctor:string,payer:string,visit_amount:number,status:string,attempts:number,max_attempts:number}>} */

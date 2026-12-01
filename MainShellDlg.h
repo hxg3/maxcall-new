@@ -51,6 +51,7 @@ public:
 	void FetchFeedbackQueue(int offset = 0);
 	void FetchFeedbackMy();
 	void PushSnapshot();
+	void PushSoundDevices();
 
 	bool IsWebViewReady() const { return m_webView != NULL && m_pageReady; }
 

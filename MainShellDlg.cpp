@@ -411,6 +411,35 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		FetchFeedbackMy();
 		return;
 	}
+	if (action == _T("openSoundSettings")) {
+		PushSoundDevices();
+		return;
+	}
+	if (action == _T("setSoundDevice")) {
+		CString kind = JsStringToCString(root["kind"]);
+		CString name = JsStringToCString(root["name"]);
+		if (kind == _T("ring")) {
+			accountSettings.audioRingDevice = name;
+		}
+		else if (kind == _T("input")) {
+			accountSettings.audioInputDevice = name;
+		}
+		else {
+			accountSettings.audioOutputDevice = name;
+		}
+		accountSettings.SettingsSave();
+		if (mainDlg && IsWindow(mainDlg->m_hWnd)) {
+			mainDlg->UpdateSoundDevicesIds();
+			int dev = kind == _T("ring") ? msip_audio_ring :
+				(kind == _T("input") ? msip_audio_input : msip_audio_output);
+			msip_set_sound_device(dev, true);
+			mainDlg->onPlayerPlay(MSIP_SOUND_RINGTONE, 0);
+			KillTimer(5);
+			SetTimer(5, 1000, NULL);
+		}
+		PushSoundDevices();
+		return;
+	}
 	if (action == _T("openSettings")) {
 		mainDlg->OnMenuSettings();
 		return;
@@ -1000,6 +1029,33 @@ LRESULT MainShellDlg::OnShellHistory(WPARAM wParam, LPARAM lParam)
 	return 0;
 }
 
+void MainShellDlg::PushSoundDevices()
+{
+	Json::Value root(Json::objectValue);
+	root["ring"] = std::string(CT2A((LPCTSTR)accountSettings.audioRingDevice, CP_UTF8));
+	root["call"] = std::string(CT2A((LPCTSTR)accountSettings.audioOutputDevice, CP_UTF8));
+	root["input"] = std::string(CT2A((LPCTSTR)accountSettings.audioInputDevice, CP_UTF8));
+	Json::Value list(Json::arrayValue);
+	unsigned count = PJMEDIA_AUD_MAX_DEVS;
+	pjmedia_aud_dev_info devs[PJMEDIA_AUD_MAX_DEVS];
+	if (pjsua_enum_aud_devs(devs, &count) == PJ_SUCCESS) {
+		for (unsigned i = 0; i < count; ++i) {
+			Json::Value item(Json::objectValue);
+			item["index"] = (int)i;
+			item["name"] = std::string(CT2A(MSIP::PjStrToWideChar(devs[i].name), CP_UTF8));
+			item["input"] = devs[i].input_count > 0;
+			item["output"] = devs[i].output_count > 0;
+			list.append(item);
+		}
+	}
+	root["devices"] = list;
+	Json::FastWriter writer;
+	std::string utf8 = writer.write(root);
+	CString js;
+	js.Format(_T("onSoundDevices('%s')"), EscapeJs(CString(CA2T(utf8.c_str(), CP_UTF8))));
+	ExecuteShellScript(js);
+}
+
 void MainShellDlg::FetchAvailableAgents()
 {
 	if (!IsWindow(m_hWnd)) {
@@ -1224,6 +1280,11 @@ LRESULT MainShellDlg::OnShellFeedbackAction(WPARAM wParam, LPARAM lParam)
 
 void MainShellDlg::OnTimer(UINT_PTR nIDEvent)
 {
+	if (nIDEvent == 5) {
+		KillTimer(5);
+		if (mainDlg && IsWindow(mainDlg->m_hWnd)) mainDlg->PlayerStop();
+		return;
+	}
 	if (nIDEvent == 2) {
 		KillTimer(2);
 		// تحديث السجل بعد انتهاء المكالمة (يُكتب CDR عند الإنهاء)
