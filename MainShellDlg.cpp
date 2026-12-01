@@ -183,6 +183,7 @@ BEGIN_MESSAGE_MAP(MainShellDlg, CBaseDialog)
 	ON_MESSAGE(WM_SHELL_HISTORY, &MainShellDlg::OnShellHistory)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_RESULT, &MainShellDlg::OnShellFeedbackResult)
 	ON_MESSAGE(WM_SHELL_MISSED_RESULT, &MainShellDlg::OnShellMissedResult)
+	ON_MESSAGE(WM_SHELL_ALLDAY_RESULT, &MainShellDlg::OnShellAllDayOverrideResult)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_MY, &MainShellDlg::OnShellFeedbackMy)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_ACTION, &MainShellDlg::OnShellFeedbackAction)
 	ON_MESSAGE(WM_SHELL_CALLER_INFO, &MainShellDlg::OnShellCallerInfo)
@@ -414,6 +415,19 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 	}
 	if (action == _T("openSoundSettings")) {
 		PushSoundDevices();
+		return;
+	}
+	if (action == _T("openAllDayOverride")) {
+		FetchAllDayOverride();
+		return;
+	}
+	if (action == _T("setAllDayOverride")) {
+		bool on = root.isMember("on") ? root["on"].asBool() : false;
+		SetAllDayOverride(on);
+		return;
+	}
+	if (action == _T("refreshAllDayOverride")) {
+		FetchAllDayOverride();
 		return;
 	}
 	if (action == _T("setSoundDevice")) {
@@ -1509,3 +1523,52 @@ int MainShellDlg::JsInt(const Json::Value& value, int fallback)
 	return fallback;
 }
 
+
+
+void MainShellDlg::FetchAllDayOverride()
+{
+	if (!IsWindow(m_hWnd)) { return; }
+	CString username = accountSettings.agentLoginName;
+	if (username.IsEmpty()) username = accountSettings.account.username;
+	CString password = accountSettings.account.password;
+	if (username.IsEmpty() || password.IsEmpty()) { return; }
+	CString url = _T("http://maxcall.local:3001/api/maxcall/all-day-override");
+	CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
+	URLGetAsync(url, m_hWnd, WM_SHELL_ALLDAY_RESULT, false, _T(""), headers);
+}
+
+void MainShellDlg::SetAllDayOverride(bool on)
+{
+	if (!IsWindow(m_hWnd)) { return; }
+	CString username = accountSettings.agentLoginName;
+	if (username.IsEmpty()) username = accountSettings.account.username;
+	CString password = accountSettings.account.password;
+	if (username.IsEmpty() || password.IsEmpty()) { return; }
+	CString url = _T("http://maxcall.local:3001/api/maxcall/all-day-override");
+	CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password) +
+		_T("\r\nContent-Type: application/json");
+	CString body = on ? _T("{\"always_on\":true}") : _T("{\"always_on\":false}");
+	URLGetAsync(url, m_hWnd, WM_SHELL_ALLDAY_RESULT, true, body, headers);
+}
+
+LRESULT MainShellDlg::OnShellAllDayOverrideResult(WPARAM wParam, LPARAM lParam)
+{
+	URLGetAsyncData* result = (URLGetAsyncData*)wParam;
+	if (result) {
+		if (result->statusCode >= 200 && result->statusCode < 300 && !result->body.IsEmpty()) {
+			CStringA bodyA = result->body;
+			wchar_t* ucs2 = NULL;
+			Utf8DecodeCP((char*)(LPCSTR)bodyA, CP_UTF8, &ucs2);
+			if (ucs2) {
+				CString js;
+				js.Format(_T("onAllDayOverride('%s')"), EscapeJs(CString(ucs2)));
+				free(ucs2);
+				ExecuteShellScript(js);
+			}
+		}
+		else {
+			ExecuteShellScript(_T("onAllDayOverride('{\"ok\":false,\"error\":\"unavailable\"}')"));
+		}
+	}
+	return 0;
+}

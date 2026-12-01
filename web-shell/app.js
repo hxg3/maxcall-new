@@ -314,9 +314,19 @@ const MaxCallBridge = {
       _postToNative({ action: 'openSoundSettings' });
       return;
     }
+    if (num === '###') {
+      _openAllDayOverridePanel();
+      return;
+    }
     _lastDialed = num;
     _postToNative({ action: 'makeCall', number: num });
   },
+
+  /** Toggle server all-day override (backup always_on). */
+  setAllDayOverride(on) { _postToNative({ action: 'setAllDayOverride', on: !!on }); },
+
+  /** Re-read all-day override state. */
+  refreshAllDayOverride() { _postToNative({ action: 'refreshAllDayOverride' }); },
 
   /**
    * Hang up a call.
@@ -1084,6 +1094,7 @@ function _applyLogFilter(query) {
 
 /** Open the outbound-call confirmation (Enter, then Enter again to call). */
 function _openCallConfirm(number) {
+  if (String(number || '').trim() === '###') { _openAllDayOverridePanel(); return; }
   const n = String(number || '').trim();
   if (!n) return;
   const dlg = document.getElementById('callConfirmDialog');
@@ -1265,6 +1276,8 @@ function _wireUI() {
 
   document.getElementById('btnCall')?.addEventListener('click', () => {
     const n = input?.value.trim() || '';
+    if (_allDayOverride) { _openOverrideCancelConfirm(); return; }
+    if (n === '###') { _openAllDayOverridePanel(); return; }
     if (n) _openCallConfirm(n);
   });
   document.getElementById('callConfirmCancel')?.addEventListener('click', _closeCallConfirm);
@@ -1781,3 +1794,82 @@ window.onFeedbackQueue = (jsonText, append) => {
   };
 
   window.MaxCallBridge = MaxCallBridge;
+
+
+/* ---- hidden ### All-day override ---- */
+let _allDayOverride = false;
+let _callSvgCache = '';
+const _LOCK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+const _PHONE_CALL_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg>';
+
+function _openAllDayOverridePanel() {
+  const panel = document.getElementById('overridePanel');
+  if (panel) { panel.classList.remove('hidden'); panel.classList.add('flex'); }
+  _syncOverridePanel();
+  _postToNative({ action: 'openAllDayOverride' });
+}
+function _closeAllDayOverridePanel() {
+  const panel = document.getElementById('overridePanel');
+  if (panel) { panel.classList.add('hidden'); panel.classList.remove('flex'); }
+}
+function _syncOverridePanel() {
+  const cb = document.getElementById('allDayOverrideToggle');
+  if (cb) cb.checked = !!_allDayOverride;
+}
+function _openOverrideCancelConfirm() {
+  const panel = document.getElementById('overrideCancelPanel');
+  if (panel) { panel.classList.remove('hidden'); panel.classList.add('flex'); }
+}
+function _closeOverrideCancelConfirm() {
+  const panel = document.getElementById('overrideCancelPanel');
+  if (panel) { panel.classList.add('hidden'); panel.classList.remove('flex'); }
+}
+function _setAllDayOverrideUI(on) {
+  _allDayOverride = !!on;
+  const btn = document.getElementById('btnCall');
+  if (btn) {
+    if (!_callSvgCache) _callSvgCache = _PHONE_CALL_SVG;
+    btn.classList.toggle('bg-amber-500', _allDayOverride);
+    btn.classList.toggle('bg-emerald-500', !_allDayOverride);
+    btn.classList.toggle('hover:bg-amber-600', _allDayOverride);
+    btn.classList.toggle('hover:bg-emerald-600', !_allDayOverride);
+    btn.classList.toggle('shadow-amber-900/20', _allDayOverride);
+    btn.classList.toggle('shadow-emerald-900/20', !_allDayOverride);
+    btn.classList.toggle('all-day-override', _allDayOverride);
+    btn.setAttribute('title', _allDayOverride ? 'All-day override active — click to disable' : 'Call');
+    btn.setAttribute('aria-label', _allDayOverride ? 'All-day override active; click to disable' : 'Call');
+    btn.innerHTML = _allDayOverride ? _LOCK_SVG : _callSvgCache;
+  }
+  _syncOverridePanel();
+}
+function _requestAllDayOverride() { _postToNative({ action: 'refreshAllDayOverride' }); }
+
+window.onAllDayOverride = function (jsonText) {
+  let j = {};
+  try { j = JSON.parse(String(jsonText || '{}')); } catch { j = {}; }
+  const status = document.getElementById('overrideStatus');
+  if (j.ok === false) {
+    if (status) status.textContent = 'Could not read/update All-day override. ' + (j.error || '');
+    return;
+  }
+  const on = !!j.always_on;
+  _setAllDayOverrideUI(on);
+  if (status) {
+    if (on) status.textContent = j.reason ? ('Active: ' + j.reason + '.') : 'All-day override is enabled.';
+    else status.textContent = 'Calls are routed with the current schedule.';
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  const panel = document.getElementById('overridePanel');
+  const cb = document.getElementById('allDayOverrideToggle');
+  document.getElementById('btnOverrideClose')?.addEventListener('click', _closeAllDayOverridePanel);
+  panel?.addEventListener('click', (e) => { if (e.target === panel) _closeAllDayOverridePanel(); });
+  cb?.addEventListener('change', () => MaxCallBridge.setAllDayOverride(cb.checked));
+  document.getElementById('overrideCancelNo')?.addEventListener('click', _closeOverrideCancelConfirm);
+  document.getElementById('overrideCancelYes')?.addEventListener('click', () => {
+    _closeOverrideCancelConfirm();
+    MaxCallBridge.setAllDayOverride(false);
+  });
+  _requestAllDayOverride();
+});

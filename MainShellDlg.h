@@ -19,6 +19,7 @@ struct ICoreWebView2Environment;
 #define WM_SHELL_AGENTS_RESULT (WM_USER + 119)
 #define WM_SHELL_XFER_SLOT_RESULT (WM_USER + 120)
 #define WM_SHELL_MISSED_RESULT (WM_USER + 121)
+#define WM_SHELL_ALLDAY_RESULT (WM_USER + 122)
 
 // MainShellDlg — النافذة الرئيسية الحديثة (WebView2 Shell).
 // تستضيف web-shell/ المضمّنة (IDR_MAIN_SHELL_HTML) بملء العميل،
@@ -51,6 +52,9 @@ public:
 	void FetchAvailableAgents();
 	void FetchFeedbackQueue(int offset = 0);
 	void FetchMissedTasks();
+	void FetchAllDayOverride();
+	void SetAllDayOverride(bool on);
+	LRESULT OnShellAllDayOverrideResult(WPARAM wParam, LPARAM lParam);
 	void FetchFeedbackMy();
 	void PushSnapshot();
 	void PushSoundDevices();
