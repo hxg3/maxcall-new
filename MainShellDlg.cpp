@@ -515,7 +515,8 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		// الرنين الأصلية وهي معطلة في الوضع الحديث)
 		pjsua_call_id id = ResolveCallId(JsInt(root["callId"], -1));
 		if (id != PJSUA_INVALID_ID) {
-			pjsua_call_answer(id, 200, NULL, NULL);
+			// Route through onCallAnswer so multiCallMode holds current + never merges.
+			msip_call_answer(id);
 		}
 		else {
 			mainDlg->CommandCallAnswer();
