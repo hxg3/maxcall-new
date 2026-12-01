@@ -85,11 +85,24 @@ jobs:
           fi
           echo "previous beta build: ${current_beta:-none}"
 
+          # The release metadata can be briefly unavailable during a publish.
+          # A checked-in counter keeps beta versions strictly increasing.
+          file_beta=""
+          if [ -f "$GITHUB_WORKSPACE/beta.version" ]; then
+            file_beta=$(tr -d '\r\n' < "$GITHUB_WORKSPACE/beta.version" 2>/dev/null || true)
+          fi
+          echo "beta.version file: ${file_beta:-none}"
+
           base="${last_tag#v}"
           if [[ -n "$current_beta" ]]; then
             beta_base="${current_beta%%-*}"
             # Numeric compare per component, so 6.1.9 never beats 6.1.10.
             highest=$(printf '%s\n%s\n' "$base" "$beta_base" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n1)
+            base="$highest"
+          fi
+          if [[ -n "$file_beta" ]]; then
+            fb="${file_beta%%-*}"
+            highest=$(printf '%s\n%s\n' "$base" "$fb" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n1)
             base="$highest"
           fi
           base="${base%%-*}"
