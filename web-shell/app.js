@@ -1106,12 +1106,12 @@ function _confirmCall() {
 
 /**
  * Switch visible tab panel.
- * @param {string} id Panel id: tabDial|tabContacts|tabLog.
+ * @param {string} id Panel id: tabDial|tabContacts|tabFeedback.
  * @returns {void}
  */
 function _switchTab(id) {
   if (_callConfirmOpen) _closeCallConfirm();
-  ['tabDial', 'tabContacts', 'tabLog', 'tabFeedback'].forEach((t) => document.getElementById(t)?.classList.add('hidden'));
+  ['tabDial', 'tabContacts', 'tabFeedback'].forEach((t) => document.getElementById(t)?.classList.add('hidden'));
   document.getElementById(id)?.classList.remove('hidden');
   document.querySelectorAll('.tab-btn').forEach((b) => {
     const active = b.dataset.tab === id;
@@ -1123,7 +1123,6 @@ function _switchTab(id) {
   });
   if (id === 'tabDial') document.getElementById('dialInput')?.focus();
   else if (id === 'tabContacts') document.getElementById('contactSearch')?.focus();
-  else if (id === 'tabLog') document.getElementById('logSearch')?.focus();
   else if (id === 'tabFeedback') { _fetchFeedbackQueue(); _fetchFeedbackMy(); }
 }
 
