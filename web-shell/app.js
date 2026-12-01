@@ -94,10 +94,6 @@ function _startTimer() {
 const _incomingBars = new Map();
 /** @type {Set<number>} Calls that reached active/held state. */
 const _activeCallIds = new Set();
-/** @type {Map<string,object>} Shared waiting-callers mirror, keyed by Linkedid. */
-const _queueCallers = new Map();
-/** @type {string} Last version received from /api/live/callers. */
-let _queueVersion = '';
 
 /** Escape user-supplied text before placing it in a bar's innerHTML. */
 function _esc(value) {
@@ -708,70 +704,6 @@ const MaxCallBridge = {
         '<button type="button" data-held-action="' + (held ? 'resume' : 'hold') + '" data-call-id="' + Number(id) + '" title="' + (held ? 'Resume' : 'Hold') + '" aria-label="' + (held ? 'Resume' : 'Hold') + '" class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95">' + _PHONE_SVG + '</button>' +
         '<button type="button" data-held-action="hangup" data-call-id="' + Number(id) + '" title="Hangup" aria-label="Hangup" class="flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white active:scale-95">' + _HANGUP_SVG + '</button></span></div>';
     }).join('');
-  },
-
-  /** Render the shared waiting-callers list mirrored from Asterisk Queue. */
-  _renderQueue() {
-    const panel = document.getElementById('queuePanel');
-    const list = document.getElementById('queueList');
-    const count = document.getElementById('queueCount');
-    const empty = document.getElementById('queueEmpty');
-    if (!panel || !list) return;
-    const rows = Array.from(_queueCallers.values())
-      .sort((a, b) => (b.wait || 0) - (a.wait || 0));
-    panel.classList.toggle('hidden', rows.length === 0);
-    if (count) count.textContent = String(rows.length);
-    if (empty) empty.classList.toggle('hidden', rows.length > 0);
-    list.innerHTML = rows.map((c) => {
-      const key = _esc(c.callKey || '');
-      const num = _esc(c.number || '');
-      const nm = _esc(c.name || 'Unknown');
-      const state = String(c.state || 'waiting');
-      const badge = state === 'answered' && c.answeredBy
-        ? 'Answered by ' + _esc(c.answeredBy) : (Number(c.wait || 0) + 's');
-      return '<div role="listitem" data-call-key="' + key + '" class="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-1.5 ring-1 ring-slate-200">' +
-        '<span class="flex min-w-0 items-center gap-2"><span class="truncate text-[11px] font-semibold text-slate-700">' + nm + '</span>' +
-        '<span class="shrink-0 text-[11px] text-slate-500" dir="ltr">' + num + '</span></span>' +
-        '<span class="shrink-0 text-[10px] text-slate-400">' + badge + '</span></div>';
-    }).join('');
-    _postToNative({ action: 'uiLog', text: 'queue render rows=' + rows.length + ' v=' + _queueVersion });
-  },
-
-  /** Snapshot/delta of all callers waiting in maxcall-q (same for every agent). */
-  onQueueSnapshot(input) {
-    let payload = input;
-    if (typeof payload === 'string') {
-      try { payload = JSON.parse(payload || '{}'); } catch { payload = {}; }
-    }
-    if (!payload || typeof payload !== 'object') payload = {};
-    const version = String(payload.version || '');
-    if (version && version === _queueVersion && !payload.full) return;
-    _queueVersion = version || _queueVersion;
-    const rows = Array.isArray(payload.callers) ? payload.callers : [];
-    const seen = new Set();
-    rows.forEach((c) => {
-      const key = String(c && c.callKey || '');
-      if (!key) return;
-      seen.add(key);
-      const state = String(c.state || 'waiting');
-      if (state === 'answered' || state === 'done' || state === 'expired' || state === 'abandoned') {
-        _queueCallers.delete(key);
-        return;
-      }
-      _queueCallers.set(key, {
-        callKey: key,
-        number: String(c.number || ''),
-        name: String(c.name || ''),
-        state: state,
-        answeredBy: String(c.answeredBy || ''),
-        wait: Number(c.wait || 0),
-      });
-    });
-    if (payload.full) {
-      Array.from(_queueCallers.keys()).forEach((k) => { if (!seen.has(k)) _queueCallers.delete(k); });
-    }
-    MaxCallBridge._renderQueue();
-    _emit('queue-callers', { callers: Array.from(_queueCallers.values()) });
   },
 
   /**
@@ -1445,7 +1377,6 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
   window.onCallHistory = (...a) => MaxCallBridge.onCallHistory(...a);
   window.onUpdateState = (...a) => MaxCallBridge.onUpdateState(...a);
   window.onAvailableAgents = (...a) => MaxCallBridge.onAvailableAgents(...a);
-  window.onQueueSnapshot = (...a) => MaxCallBridge.onQueueSnapshot(...a);
 
   /* ---------- feedback queue (via C++ bridge) ---------- */
   /** @type {Array<{id:number,phone:string,patient_name:string,visit_date:string,doctor:string,payer:string,visit_amount:number,status:string,attempts:number,max_attempts:number}>} */
