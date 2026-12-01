@@ -1421,11 +1421,24 @@ function _wireUI() {
 document.addEventListener('DOMContentLoaded', () => {
   _wireUI();
   _renderContacts('');
+  _hideContextTab();
   MaxCallBridge.shellReady();
   // Keep the Missed counter/task list live without needing to open the tab.
   _fetchMissedTasks();
   setInterval(_fetchMissedTasks, 15000);
+  setInterval(_hideContextTab, 2000);
 });
+
+/** Hide any leftover 'Context' tab (button + panel) if present. */
+function _hideContextTab() {
+  const sels = ['#tabBtnContext', '#tabContext', '#btnContext', '[data-tab="tabContext"]', '[aria-controls="tabContext"]', '#contextPanel'];
+  sels.forEach((sel) => { document.querySelectorAll(sel).forEach((el) => { el.style.display = 'none'; }); });
+  // scan any element whose label is exactly 'Context'
+  document.querySelectorAll('.tab-btn,[role="tab"],[role="tabpanel"],button,nav *').forEach((el) => {
+    const txt = (el.textContent || '').trim().toLowerCase();
+    if (txt === 'context' || txt === 'context tab') { el.style.display = 'none'; }
+  });
+}
 
 // Global entry points called by C++ via ExecuteScript.
 window.onRegState = (...a) => MaxCallBridge.onRegState(...a);
@@ -1698,15 +1711,16 @@ function _renderMissedTasks(list) {
 }
 function _missedCard(t) {
   const phone = _esc(String(t.phone || '').trim());
-  const name = _esc(t.name || t.caller_name || t.his_name || '—');
+  const name = _esc(_missedCleanName(t.name || t.caller_name || t.his_name) || '—');
   const attempts = (t.attempts || 0) + '/' + (t.max_attempts || 3);
   const chips = [];
   const rawAge = String(t.his_age || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const sex = String(t.his_sex || '').toUpperCase().charAt(0);
-  if (rawAge) chips.push(_missedChip(rawAge + (sex === 'M' || sex === 'F' ? ' ' + sex.toLowerCase() : '')));
+  if (rawAge) chips.push(_missedChip(rawAge));
+  if (sex === 'F') chips.push(_missedChip('F', 'bg-pink-50 text-pink-700 ring-1 ring-pink-300'));
+  else if (sex === 'M') chips.push(_missedChip('M', 'bg-blue-50 text-blue-700 ring-1 ring-blue-300'));
   if (t.his_nationality) chips.push(_missedChip(String(t.his_nationality).slice(0, 12)));
   if (t.his_payer) chips.push(_missedChip(String(t.his_payer).slice(0, 12)));
-  if (t.pat_id) chips.push(_missedChip('#' + t.pat_id, 'bg-slate-900 text-white'));
   const when = String(t.missed_at || '').replace('T', ' ').slice(0, 16);
   const cb = (t.called_back_by ? _esc(t.called_back_by) + ' · ' : '') + 'callbacks ' + _esc(attempts);
   return '<div class="rounded-2xl border border-slate-100 bg-white p-2.5" data-missed-id="' + _esc(String(t.id)) + '">'
@@ -1721,6 +1735,7 @@ function _missedCard(t) {
     + '<p class="mt-0.5 truncate text-[10px] text-slate-400">Missed · ' + _esc(when) + ' · ' + cb + '</p>'
     + '</div>';
 }
+function _missedCleanName(v) { return String(v == null ? '' : v).replace(/(?:\s*[.\-]\s*)+/g, ' ').replace(/\s{2,}/g, ' ').trim(); }
 function _missedChip(text, cls) {
   return '<span class="rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ' + (cls || 'bg-slate-50 text-slate-500') + '">' + _esc(text).replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span>';
 }
