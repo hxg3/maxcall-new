@@ -187,7 +187,7 @@ function _renderIncomingBar(bar, meta) {
     '<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">' +
       '<span class="flex h-7 w-7 shrink-0 animate-pulse items-center justify-center rounded-full bg-brand text-white">' + _PHONE_SVG + '</span>' +
       (displayName ? '<span class="max-w-[46%] truncate text-[11px] font-semibold text-slate-700" dir="ltr" data-name>' + _esc(displayName) + '</span>' : '<span data-name></span>') +
-      (isTransfer ? '<span class="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">' + _esc(nm) + '</span>' : '') +
+      (isTransfer ? '<span class="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">' + _esc(meta.transferSource || nm) + '</span>' : '') +
       '<span class="shrink-0 text-[11px] text-slate-500" dir="ltr" data-number>' + _esc(num) + '</span>' +
       (meta.infoPending ? _CALL_SPINNER : '') +
       '<span class="flex shrink-0 flex-wrap gap-1" data-info>' + _incomingChips(meta.info) + '</span>' +
