@@ -433,7 +433,11 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 			int dev = kind == _T("ring") ? msip_audio_ring :
 				(kind == _T("input") ? msip_audio_input : msip_audio_output);
 			msip_set_sound_device(dev, true);
-			mainDlg->onPlayerPlay(MSIP_SOUND_RINGTONE, 0);
+			// onPlayerPlay() hardcodes the ringtone to the ringing device.
+			// Call PlayerPlay directly with inCall=true for the Call output
+			// test so the tone follows the device the user just selected.
+			mainDlg->PlayerPlay(accountSettings.pathExe + _T("\\res\\ring.wav"),
+				false, kind == _T("call"), false);
 			KillTimer(5);
 			SetTimer(5, 1000, NULL);
 		}
