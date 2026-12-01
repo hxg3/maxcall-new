@@ -657,7 +657,7 @@ pjsua_call_id MessagesDlg::CallMake(CString number, bool hasVideo, pj_status_t* 
 		}
 		return PJSUA_INVALID_ID;
 	}
-	if (accountSettings.singleMode) {
+	if (accountSettings.singleMode && !accountSettings.multiCallMode) {
 		if (!user_data || !user_data->inConference) {
 			call_hangup_all_noincoming();
 		}
