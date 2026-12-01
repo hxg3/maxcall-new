@@ -574,6 +574,46 @@ LRESULT CmainDlg::onCallState(WPARAM wParam, LPARAM lParam)
 	//-- modern shell: call state (call_info still valid here)
 	PushCallToShell(call_info);
 
+	// Multi-call: when a call ends, focus the remaining one AND remove any hold,
+	// so the agent can immediately speak (no 'focused but still held' dead call).
+	if (call_info->state == PJSIP_INV_STATE_DISCONNECTED && accountSettings.multiCallMode) {
+		pjsua_call_id ids[PJSUA_MAX_CALLS];
+		unsigned cnt = PJSUA_MAX_CALLS;
+		pjsua_call_id remain = PJSUA_INVALID_ID;
+		int remainCount = 0;
+		if (pjsua_enum_calls(ids, &cnt) == PJ_SUCCESS) {
+			for (unsigned k = 0; k < cnt; ++k) {
+				if (ids[k] == call_info->id) { continue; }
+				pjsua_call_info oi;
+				if (pjsua_call_get_info(ids[k], &oi) != PJ_SUCCESS) { continue; }
+				if (oi.state == PJSIP_INV_STATE_CONFIRMED) {
+					remain = ids[k];
+					remainCount++;
+				}
+			}
+		}
+		if (remainCount == 1 && remain != PJSUA_INVALID_ID) {
+			pjsua_call_info ri;
+			if (pjsua_call_get_info(remain, &ri) == PJ_SUCCESS) {
+				// SIP-unhold the remaining call + reconnect sound + keep exactly one active.
+				msip_call_unhold(&ri);
+				if (ri.media_status == PJSUA_CALL_MEDIA_LOCAL_HOLD || ri.media_status == PJSUA_CALL_MEDIA_NONE) {
+					pjsua_call_reinvite(remain, PJSUA_CALL_UNHOLD, NULL);
+				}
+				if (ri.conf_slot != PJSUA_INVALID_ID) {
+					pjsua_conf_connect(ri.conf_slot, 0);
+					pjsua_conf_connect(0, ri.conf_slot);
+				}
+				msip_focus_call(remain);
+				// tell shell to clear its local held indicator; on_call_media_state will re-affirm 'active'
+				if (mainShellDlg && IsWindow(mainShellDlg->m_hWnd) && mainShellDlg->IsWebViewReady()) {
+					mainShellDlg->PushCallState(remain, _T("active"), _T(""), _T(""));
+				}
+			}
+		}
+		(void)remainCount;
+	}
+
 	//-- caller details only once the incoming call is actually answered
 	if (call_info->state == PJSIP_INV_STATE_CONFIRMED
 		&& call_info->role == PJSIP_ROLE_UAS) {

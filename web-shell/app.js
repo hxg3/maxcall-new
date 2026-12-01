@@ -583,6 +583,10 @@ const MaxCallBridge = {
           if (acName) acName.textContent = _nameOf(other);
           if (acState) acState.textContent = 'active';
         }
+        // A call ended -> remaining call must not stay on hold.
+        _setHoldUI(false);
+        if (other) other.state = 'active';
+        _postToNative({ action: 'hold', callId: _currentCallId, on: false });
       } else {
         _inCall = false;
         _stopTimer();
