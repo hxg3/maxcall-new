@@ -572,9 +572,8 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		origin.Trim();
 		CString caller = CallRemoteDigits(id);
 		CString postData;
-		postData.Format(_T("targets=%s&origin=%s&caller=%s"),
-			(LPCSTR)CT2A(targets, CP_UTF8), (LPCSTR)CT2A(origin, CP_UTF8),
-			(LPCSTR)CT2A(caller, CP_UTF8));
+		postData = _T("targets=") + targets + _T("&origin=") + origin +
+			_T("&caller=") + caller;
 		// WinInet sends the body verbatim; without this header Flask never
 		// parses targets/origin/caller and rejects the request with 400.
 		CString headers = _T("Content-Type: application/x-www-form-urlencoded\r\nAuthorization: ")

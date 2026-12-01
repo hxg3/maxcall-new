@@ -1175,7 +1175,7 @@ void MessagesDlg::UpdateRecButton(call_user_data *user_data)
 
 bool MessagesDlg::CallCheck()
 {
-	if (!accountSettings.singleMode || !GetCallsCount())
+	if (!accountSettings.singleMode || !GetCallsCount() || accountSettings.multiCallMode)
 	{
 		MessagesContact* messagesContact = GetMessageContact();
 		if (!messagesContact || messagesContact->callId == -1)
