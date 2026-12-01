@@ -1118,7 +1118,7 @@ function _confirmCall() {
  */
 function _switchTab(id) {
   if (_callConfirmOpen) _closeCallConfirm();
-  ['tabDial', 'tabContacts', 'tabFeedback', 'tabMissed'].forEach((t) => document.getElementById(t)?.classList.add('hidden'));
+  ['tabDial', 'tabFeedback', 'tabMissed'].forEach((t) => document.getElementById(t)?.classList.add('hidden'));
   document.getElementById(id)?.classList.remove('hidden');
   document.querySelectorAll('.tab-btn').forEach((b) => {
     const active = b.dataset.tab === id;
@@ -1129,7 +1129,6 @@ function _switchTab(id) {
     b.classList.toggle('text-slate-400', !active);
   });
   if (id === 'tabDial') document.getElementById('dialInput')?.focus();
-  else if (id === 'tabContacts') document.getElementById('contactSearch')?.focus();
   else if (id === 'tabFeedback') { _fetchFeedbackQueue(); _fetchFeedbackMy(); }
   else if (id === 'tabMissed') { _fetchMissedTasks(); }
 }
@@ -1420,7 +1419,6 @@ function _wireUI() {
 
 document.addEventListener('DOMContentLoaded', () => {
   _wireUI();
-  _renderContacts('');
   _hideContextTab();
   MaxCallBridge.shellReady();
   // Keep the Missed counter/task list live without needing to open the tab.
