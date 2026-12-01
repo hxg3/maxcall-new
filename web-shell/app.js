@@ -533,7 +533,7 @@ const MaxCallBridge = {
     const acState = document.getElementById('acState');
     if (state !== 'held') {
       if (acNum) acNum.textContent = meta.number || num || '—';
-      if (acName) acName.textContent = (meta.info && meta.info.name) || meta.name || meta.number || 'Unknown';
+      if (acName) acName.textContent = _nameOf(meta);
       if (acState) acState.textContent = state;
     }
 
@@ -580,7 +580,7 @@ const MaxCallBridge = {
         const other = _callMeta.get(_currentCallId);
         if (other) {
           if (acNum) acNum.textContent = other.number || '—';
-          if (acName) acName.textContent = (other.info && other.info.name) || other.name || other.number || 'Unknown';
+          if (acName) acName.textContent = _nameOf(other);
           if (acState) acState.textContent = 'active';
         }
       } else {
@@ -718,7 +718,7 @@ const MaxCallBridge = {
       const meta = _callMeta.get(id) || {};
       const held = meta.state === 'held';
       return '<div data-call-id="' + Number(id) + '" class="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-0.5 ring-1 ring-slate-200">' +
-        '<span class="flex min-w-0 items-center gap-1.5"><span class="truncate text-[10px] font-semibold text-slate-600">' + _esc(meta.name || 'Unknown') + '</span>' +
+        '<span class="flex min-w-0 items-center gap-1.5"><span class="truncate text-[10px] font-semibold text-slate-600">' + _esc(_nameOf(meta)) + '</span>' +
         '<span class="shrink-0 text-[10px] text-slate-400" dir="ltr">' + _esc(meta.number || '') + '</span></span>' +
         '<span class="flex shrink-0 items-center gap-1"><span class="text-[10px] text-slate-400">' + (held ? 'Held' : 'Active') + '</span>' +
         '<button type="button" data-held-action="' + (held ? 'resume' : 'hold') + '" data-call-id="' + Number(id) + '" title="' + (held ? 'Resume' : 'Hold') + '" aria-label="' + (held ? 'Resume' : 'Hold') + '" class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95">' + _PHONE_SVG + '</button>' +
@@ -1733,6 +1733,16 @@ function _missedCard(t) {
     + '<p class="mt-0.5 truncate text-[10px] text-slate-400">Missed · ' + _esc(when) + ' · ' + cb + '</p>'
     + '</div>';
 }
+function _nameOf(meta) {
+  if (!meta) return 'Unknown';
+  const info = meta.info || {};
+  const cands = [info.name, meta.name, meta.caller_name, meta.his_name, meta.number];
+  for (let i = 0; i < cands.length; i++) {
+    const v = String(cands[i] == null ? '' : cands[i]).trim();
+    if (v && v.toLowerCase() !== 'unknown') return v;
+  }
+  return 'Unknown';
+}
 function _missedCleanName(v) { return String(v == null ? '' : v).replace(/(?:\s*[.\-]\s*)+/g, ' ').replace(/\s{2,}/g, ' ').trim(); }
 function _missedChip(text, cls) {
   return '<span class="rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ' + (cls || 'bg-slate-50 text-slate-500') + '">' + _esc(text).replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span>';
@@ -1743,7 +1753,7 @@ function _wireMissed() {
     btn.addEventListener('click', () => {
       const num = btn.dataset.num || '';
       if (!num) return;
-      if (btn.dataset.mact === 'call') { makeCall(num); _switchTab('tabDial'); }
+      if (btn.dataset.mact === 'call') { MaxCallBridge.makeCall(num); _switchTab('tabDial'); }
       else if (btn.dataset.mact === 'popup') { MaxCallBridge.openPopup(num); }
     });
   });

@@ -532,6 +532,10 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 				}
 				else {
 					msip_call_unhold(&info);
+					if (accountSettings.multiCallMode) {
+						// resume => only this call active; others held, no merge
+						msip_focus_call(id);
+					}
 				}
 			}
 		}

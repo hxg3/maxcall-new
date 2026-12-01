@@ -632,7 +632,10 @@ static void on_call_media_state(pjsua_call_id call_id)
 	if (call_info->media_status == PJSUA_CALL_MEDIA_ACTIVE
 		|| call_info->media_status == PJSUA_CALL_MEDIA_REMOTE_HOLD
 		) {
-		msip_conference_join(call_info);
+		// Multi-call: never merge calls together. Only conference-join in legacy single-call mode.
+		if (!accountSettings.multiCallMode) {
+			msip_conference_join(call_info);
+		}
 		pjsua_conf_connect(call_info->conf_slot, 0);
 		pjsua_conf_connect(0, call_info->conf_slot);
 		if (accountSettings.multiCallMode &&
@@ -4833,6 +4836,28 @@ LRESULT CmainDlg::onCallAnswer(WPARAM wParam, LPARAM lParam)
 				if (accountSettings.singleMode && !accountSettings.multiCallMode) {
 					call_hangup_all_noincoming();
 				}
+				if (accountSettings.multiCallMode) {
+					// Answering another call must HOLD the current one, never merge.
+					pjsua_call_id ids[PJSUA_MAX_CALLS];
+					unsigned cnt = PJSUA_MAX_CALLS;
+					if (pjsua_enum_calls(ids, &cnt) == PJ_SUCCESS) {
+						for (unsigned k = 0; k < cnt; ++k) {
+							if (ids[k] == call_id) {
+								continue;
+							}
+							pjsua_call_info oi;
+							if (pjsua_call_get_info(ids[k], &oi) != PJ_SUCCESS ||
+								oi.state != PJSIP_INV_STATE_CONFIRMED) {
+								continue;
+							}
+							pjsua_conf_disconnect(oi.conf_slot, 0);
+							pjsua_conf_disconnect(0, oi.conf_slot);
+							if (oi.media_status != PJSUA_CALL_MEDIA_LOCAL_HOLD) {
+								pjsua_call_set_hold(ids[k], NULL);
+							}
+						}
+					}
+				}
 				msip_set_sound_device(msip_audio_output);
 #ifdef _GLOBAL_VIDEO
 				if (lParam > 0) {
@@ -4844,6 +4869,10 @@ LRESULT CmainDlg::onCallAnswer(WPARAM wParam, LPARAM lParam)
 				call_setting.vid_cnt = lParam > 0 ? 1 : 0;
 				if (pjsua_call_answer2(call_id, &call_setting, 200, NULL, NULL) == PJ_SUCCESS) {
 					callIdIncomingIgnore = MSIP::PjToStr(&call_info.call_id);
+					if (accountSettings.multiCallMode) {
+						// keep exactly one active voice path
+						msip_focus_call(call_id);
+					}
 				}
 				PlayerStop();
 				bool restore = true;

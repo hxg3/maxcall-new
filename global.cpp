@@ -1448,8 +1448,8 @@ void msip_call_unhold(pjsua_call_info *call_info)
 					else {
 						// hold
 						if (call_info_curr.media_status != PJSUA_CALL_MEDIA_LOCAL_HOLD && call_info_curr.media_status != PJSUA_CALL_MEDIA_NONE) {
-							if (!accountSettings.multiCallMode &&
-								(accountSettings.singleMode || !accountSettings.AC)) {
+							if (accountSettings.multiCallMode ||
+								(!accountSettings.multiCallMode && (accountSettings.singleMode || !accountSettings.AC))) {
 								pjsua_call_set_hold(call_ids[i], NULL);
 							}
 						}
