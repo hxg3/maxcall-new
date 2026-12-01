@@ -4450,7 +4450,8 @@ bool CmainDlg::MakeCall(CString number, bool hasVideo, bool fromCommandLine, boo
 		}
 		return false;
 	}
-	if (accountSettings.singleMode && mainDlg->messagesDlg->GetCallsCount()) {
+	if (accountSettings.singleMode && !accountSettings.multiCallMode &&
+		mainDlg->messagesDlg->GetCallsCount()) {
 		GotoTab(0);
 	}
 	else if (!pjsua_acc_is_valid(account) && !pjsua_acc_is_valid(account_local)) {

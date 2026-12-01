@@ -17,7 +17,7 @@ struct ICoreWebView2Environment;
 #define WM_SHELL_FEEDBACK_ACTION (WM_USER + 116)
 #define WM_SHELL_CALLER_INFO (WM_USER + 118)
 #define WM_SHELL_AGENTS_RESULT (WM_USER + 119)
-#define WM_SHELL_QUEUE_RESULT (WM_USER + 120)
+#define WM_SHELL_QUEUE_RESULT (WM_USER + 121)
 #define WM_SHELL_XFER_SLOT_RESULT (WM_USER + 120)
 
 // MainShellDlg — النافذة الرئيسية الحديثة (WebView2 Shell).
