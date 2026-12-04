@@ -1386,7 +1386,6 @@ function _wireUI() {
   document.getElementById('btnOutgoingCancel')?.addEventListener('click', () => MaxCallBridge.hangup(undefined));
 
   document.getElementById('btnMinimize')?.addEventListener('click', () => MaxCallBridge.minimizeApp());
-  document.getElementById('btnQuit')?.addEventListener('click', () => MaxCallBridge.quitApp());
   document.getElementById('btnRetry')?.addEventListener('click', () => MaxCallBridge.getData());
 
   document.getElementById('btnUpdateNow')?.addEventListener('click', () => MaxCallBridge.installUpdate());

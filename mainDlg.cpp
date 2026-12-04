@@ -1782,6 +1782,8 @@ BEGIN_MESSAGE_MAP(CmainDlg, CBaseDialog)
 	ON_MESSAGE(UM_ON_CALL_TRANSFER_STATUS, onCallTransferStatus)
 	ON_MESSAGE(UM_ON_PLAYER_STOP, onPlayerStop)
 	ON_MESSAGE(UM_ON_COMMAND_LINE, onCommandLine)
+	ON_MESSAGE(UM_AUTO_LOGIN, OnAutoLogin)
+	ON_MESSAGE(UM_AUTO_LOGOUT, OnAutoLogout)
 	ON_MESSAGE(UM_ON_PAGER, onPager)
 	ON_MESSAGE(UM_ON_PAGER_STATUS, onPagerStatus)
 	ON_MESSAGE(UM_ON_BUDDY_STATE, onBuddyState)
@@ -2350,6 +2352,7 @@ void CmainDlg::ShowTrayIcon()
 
 void CmainDlg::OnCreated()
 {
+	SetAutoLoginTarget(m_hWnd);
 	LRESULT pResult;
 	mainDlg->OnTcnSelchangeTab(NULL, &pResult);
 
@@ -4213,6 +4216,55 @@ LRESULT CmainDlg::onCommandLine(WPARAM wParam, LPARAM lParam)
 	CommandLine(*str);
 	delete str;
 	return 0;
+}
+
+// Local auto-login: register the given SIP account in place (no disk, no close).
+LRESULT CmainDlg::OnAutoLogin(WPARAM wParam, LPARAM lParam)
+{
+	UNREFERENCED_PARAMETER(wParam);
+	AutoLoginData* p = (AutoLoginData*)lParam;
+	if (!p) return 0;
+	ApplyAutoAccount(*p);
+	delete p;
+	return 0;
+}
+
+// Local auto-logout: unregister SIP + clear account, keep the app running.
+LRESULT CmainDlg::OnAutoLogout(WPARAM wParam, LPARAM lParam)
+{
+	UNREFERENCED_PARAMETER(wParam);
+	UNREFERENCED_PARAMETER(lParam);
+	PJAccountDelete(true);
+	accountSettings.AccountDelete(1);
+	accountSettings.accountId = 0;
+	accountSettings.account = Account();
+	accountSettings.agentLoginName.Empty();
+	// no SettingsSave(); no WM_CLOSE — app stays alive and idle
+	if (mainShellDlg && IsWindow(mainShellDlg->m_hWnd) && mainShellDlg->IsWebViewReady())
+		mainShellDlg->PushRegState(false, _T("not signed in"));
+	UpdateHeaderButtons();
+	return 0;
+}
+
+void CmainDlg::ApplyAutoAccount(const AutoLoginData& d)
+{
+	// Release any current registration first so a different employee replaces it.
+	PJAccountDelete(true);
+	accountSettings.account = Account();
+	accountSettings.account.server = d.server.IsEmpty() ? _T("maxcall.local") : d.server;
+	accountSettings.account.port = 5060;
+	accountSettings.account.username = d.extension;
+	accountSettings.account.password = d.password; // memory only; rememberPassword=false
+	accountSettings.account.authID = d.extension;
+	accountSettings.account.displayName = d.name.IsEmpty() ? d.extension : d.name;
+	accountSettings.account.domain = accountSettings.account.server;
+	accountSettings.account.rememberPassword = false;
+	accountSettings.account.transport = _T("udp");
+	accountSettings.accountId = 1;
+	accountSettings.agentLoginName = d.agentLoginName.IsEmpty() ? d.extension : d.agentLoginName;
+	if (pj_ready) PJAccountAdd();
+	// onRegState2 will PushRegState; refresh buttons now regardless.
+	UpdateHeaderButtons();
 }
 
 bool CmainDlg::CommandLine(CString params) {

@@ -114,9 +114,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
           <button id="btnMinimize" title="Minimize" aria-label="Minimize" class="rounded-full p-1.5 hover:bg-white/15 active:scale-95">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M5 12h14"/></svg>
           </button>
-          <button id="btnQuit" title="Quit" aria-label="Quit" class="rounded-full p-1.5 hover:bg-white/15 active:scale-95">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M18 6 6 18M6 6l12 12"/></svg>
-          </button>
         </div>
       </div>
     </header>
@@ -1786,7 +1783,6 @@ function _wireUI() {
   document.getElementById('btnOutgoingCancel')?.addEventListener('click', () => MaxCallBridge.hangup(undefined));
 
   document.getElementById('btnMinimize')?.addEventListener('click', () => MaxCallBridge.minimizeApp());
-  document.getElementById('btnQuit')?.addEventListener('click', () => MaxCallBridge.quitApp());
   document.getElementById('btnRetry')?.addEventListener('click', () => MaxCallBridge.getData());
 
   document.getElementById('btnUpdateNow')?.addEventListener('click', () => MaxCallBridge.installUpdate());

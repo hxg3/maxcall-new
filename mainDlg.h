@@ -254,6 +254,9 @@ public:
 	afx_msg LRESULT onPlayerPlay(WPARAM wParam,LPARAM lParam);
 	afx_msg LRESULT onPlayerStop(WPARAM wParam,LPARAM lParam);
 	afx_msg LRESULT onCommandLine(WPARAM wParam,LPARAM lParam);
+	afx_msg LRESULT OnAutoLogin(WPARAM wParam,LPARAM lParam);
+	afx_msg LRESULT OnAutoLogout(WPARAM wParam,LPARAM lParam);
+	void ApplyAutoAccount(const AutoLoginData& d);
 	afx_msg LRESULT OnAccount(WPARAM wParam,LPARAM lParam);
 	afx_msg void OnMenuAccountAdd();
 	afx_msg void OnMenuAccountChange(UINT nID);

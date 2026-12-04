@@ -49,6 +49,7 @@ protected:
 	afx_msg LRESULT OnLoginWebResult(WPARAM wParam, LPARAM lParam);
 	afx_msg void OnTimer(UINT_PTR nIDEvent);
 	afx_msg LRESULT OnLoginPageReady(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnAutoLogin(WPARAM wParam, LPARAM lParam);
 	DECLARE_MESSAGE_MAP()
 
 public:

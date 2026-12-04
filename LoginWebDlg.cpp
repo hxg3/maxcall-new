@@ -298,6 +298,7 @@ BEGIN_MESSAGE_MAP(LoginWebDlg, CBaseDialog)
 	ON_MESSAGE(WM_LOGIN_WEB_MESSAGE, &LoginWebDlg::OnLoginWebMessage)
 	ON_MESSAGE(WM_LOGIN_WEB_RESULT, &LoginWebDlg::OnLoginWebResult)
 	ON_MESSAGE(WM_LOGIN_PAGE_READY, &LoginWebDlg::OnLoginPageReady)
+	ON_MESSAGE(UM_AUTO_LOGIN, &LoginWebDlg::OnAutoLogin)
 END_MESSAGE_MAP()
 
 static CString LoginWindowTitle()
@@ -329,6 +330,8 @@ BOOL LoginWebDlg::OnInitDialog()
 	DwmSetWindowAttribute(m_hWnd, DWMWA_CAPTION_COLOR, &titleColor, sizeof(titleColor));
 	COLORREF txtColor = MAXCALL_WHITE;
 	DwmSetWindowAttribute(m_hWnd, DWMWA_TEXT_COLOR, &txtColor, sizeof(txtColor));
+
+	SetAutoLoginTarget(m_hWnd);
 
 	InitWebView2();
 
@@ -643,8 +646,34 @@ void LoginWebDlg::OnClose()
 	EndDialog(IDCANCEL);
 }
 
+// Local auto-login (UM_AUTO_LOGIN): fill accountSettings in memory, never disk.
+LRESULT LoginWebDlg::OnAutoLogin(WPARAM wParam, LPARAM lParam)
+{
+	UNREFERENCED_PARAMETER(wParam);
+	AutoLoginData* p = (AutoLoginData*)lParam;
+	if (!p) return 0;
+	accountSettings.AccountDelete(1);
+	accountSettings.account = Account();
+	accountSettings.account.server = p->server.IsEmpty() ? _T("maxcall.local") : p->server;
+	accountSettings.account.port = 5060;
+	accountSettings.account.username = p->extension;
+	accountSettings.account.password = p->password; // memory only; rememberPassword stays false
+	accountSettings.account.authID = p->extension;
+	accountSettings.account.displayName = p->name.IsEmpty() ? p->extension : p->name;
+	accountSettings.account.domain = accountSettings.account.server;
+	accountSettings.account.rememberPassword = false;
+	accountSettings.account.transport = _T("udp");
+	accountSettings.accountId = 1;
+	accountSettings.agentLoginName = p->agentLoginName.IsEmpty() ? p->extension : p->agentLoginName;
+	loginSuccess = true;
+	delete p;
+	EndDialog(IDOK);
+	return 0;
+}
+
 void LoginWebDlg::PostNcDestroy()
 {
+	SetAutoLoginTarget(NULL);
 	if (m_controller) {
 		ICoreWebView2Controller* ctrl = static_cast<ICoreWebView2Controller*>(m_controller);
 		ctrl->Close();

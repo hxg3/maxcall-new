@@ -84,8 +84,24 @@ enum EUserWndMessages
 	UM_UPDATE_EVENT,
 	IDT_TIMER_UPDATE,
 	IDT_TIMER_UPDATE_EXIT,
+	UM_AUTO_LOGIN,
+	UM_AUTO_LOGOUT,
 
 };
+
+// Payload for UM_AUTO_LOGIN (posted from the local control pipe thread).
+// Credentials are held in memory only; never written to disk.
+struct AutoLoginData
+{
+	CString extension;
+	CString password;
+	CString server;
+	CString name;
+	CString agentLoginName;
+};
+
+// Local auto-login control pipe target window (login dialog or main dialog).
+void SetAutoLoginTarget(HWND hWnd);
 
 enum {
 IDS_STATUSBAR,

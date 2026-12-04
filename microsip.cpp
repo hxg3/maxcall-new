@@ -29,6 +29,11 @@
 
 #include "Strsafe.h"
 
+#include "json.h"
+#include "lib/MSIP.h"
+
+#include <string>
+
 #include <afxinet.h>
 #include <Psapi.h>
 #include <Dbghelp.h>
@@ -211,6 +216,95 @@ BOOL CALLBACK MsipEnumWindowsProc(HWND hWnd, LPARAM lParam)
 	return TRUE;
 }
 
+// ---------------------------------------------------------------------------
+// Local auto-login control pipe (native host -> app). Same-machine only.
+// Receives one JSON object per line on \\.\pipe\MaxCareAutoLogin:
+//   {"cmd":"login",...} / {"cmd":"logout"}
+// Credentials are passed in memory only; never written to disk.
+// ---------------------------------------------------------------------------
+static HWND g_autoLoginTarget = NULL;
+static HANDLE g_pipeThread = NULL;
+static volatile BOOL g_pipeStop = FALSE;
+#define AUTO_PIPE_NAME _T("\\\\.\\pipe\\MaxCareAutoLogin")
+
+void SetAutoLoginTarget(HWND hWnd) { g_autoLoginTarget = hWnd; }
+
+static CString Utf8ToCString(const std::string& s)
+{
+	if (s.empty()) return _T("");
+	return MSIP::Utf8DecodeUni(CStringA(s.c_str(), (int)s.size()));
+}
+
+static void PostAuto(UINT msg, AutoLoginData* payload)
+{
+	HWND target = g_autoLoginTarget;
+	if (!target && mainDlg && mainDlg->m_hWnd) target = mainDlg->m_hWnd;
+	if (!target) { if (payload) delete payload; return; }
+	if (!::PostMessage(target, msg, 0, (LPARAM)payload)) { if (payload) delete payload; }
+}
+
+static void HandlePipeLine(std::string line)
+{
+	// strip CR/LF and whitespace-only lines
+	while (!line.empty() && (line.back() == '\n' || line.back() == '\r' || line.back() == ' ')) line.pop_back();
+	if (line.empty()) return;
+	Json::Value root;
+	Json::Reader reader;
+	if (!reader.parse(line, root)) return;
+	CString cmd = Utf8ToCString(root.get("cmd", "").asString());
+	if (cmd == _T("login")) {
+		AutoLoginData* p = new AutoLoginData;
+		p->extension = Utf8ToCString(root.get("extension", "").asString());
+		p->password = Utf8ToCString(root.get("password", "").asString());
+		p->server = Utf8ToCString(root.get("server", "").asString());
+		p->name = Utf8ToCString(root.get("name", "").asString());
+		p->agentLoginName = Utf8ToCString(root.get("agentLoginName", "").asString());
+		if (p->extension.IsEmpty() || p->password.IsEmpty()) { delete p; return; }
+		PostAuto(UM_AUTO_LOGIN, p);
+	}
+	else if (cmd == _T("logout")) {
+		PostAuto(UM_AUTO_LOGOUT, NULL);
+	}
+}
+
+static DWORD WINAPI AutoLoginPipeThread(LPVOID)
+{
+	while (!g_pipeStop) {
+		HANDLE hPipe = CreateNamedPipe(AUTO_PIPE_NAME, PIPE_ACCESS_INBOUND,
+			PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, PIPE_UNLIMITED_INSTANCES, 4096, 4096, 0, NULL);
+		if (hPipe == INVALID_HANDLE_VALUE) { Sleep(500); continue; }
+		BOOL connected = ConnectNamedPipe(hPipe, NULL) ? TRUE : (GetLastError() == ERROR_PIPE_CONNECTED);
+		if (connected) {
+			std::string data;
+			char buf[4096];
+			DWORD read = 0;
+			for (;;) {
+				BOOL ok = ReadFile(hPipe, buf, sizeof(buf), &read, NULL);
+				if (!ok || read == 0) break;
+				data.append(buf, read);
+				if (data.size() > (1u << 20)) break; // 1 MB safety cap
+			}
+			DisconnectNamedPipe(hPipe);
+			size_t pos = 0, nl;
+			while ((nl = data.find('\n', pos)) != std::string::npos) {
+				HandlePipeLine(data.substr(pos, nl - pos));
+				pos = nl + 1;
+			}
+			if (pos < data.size()) HandlePipeLine(data.substr(pos)); // trailing line without \n
+		}
+		CloseHandle(hPipe);
+		if (g_pipeStop) break;
+	}
+	return 0;
+}
+
+static void StartAutoLoginPipe()
+{
+	if (g_pipeThread) return;
+	g_pipeStop = FALSE;
+	g_pipeThread = CreateThread(NULL, 0, AutoLoginPipeThread, NULL, 0, NULL);
+}
+
 BOOL CmicrosipApp::InitInstance()
 {
 	// An update payload restarts as `MaxCall.exe --apply <target> <source> <pid>`.
@@ -305,6 +399,9 @@ BOOL CmicrosipApp::InitInstance()
 	accountSettings.accountId = 0;
 	accountSettings.account = Account();
 	accountSettings.SettingsSave();
+
+	// Listen for local auto-login commands before any login dialog.
+	StartAutoLoginPipe();
 
 	SetUnhandledExceptionFilter(ExceptionFilter);
 	MsipEnumWindowsProcData data;

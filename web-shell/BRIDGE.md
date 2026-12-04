@@ -28,7 +28,7 @@
 | `shellReady` | — | — | ترسلها الواجهة تلقائياً عند التحميل؛ يرد C++ بلقطة كاملة |
 | `getData` | — | — | طلب اللقطة الكاملة يدوياً (زر Retry): جهات + حساب + تسجيل + مكالمة |
 | `openSettings` | — | — | فتح نافذة الإعدادات الأصلية |
-| `quitApp` | — | — | خروج من التطبيق |
+| `quitApp` | — | — | خروج من التطبيق (الزر X أُزيل من الواجهة؛ الأمر لا يُستدعى من الواجهة الحالية) |
 | `minimizeApp` | — | — | تصغير نافذة القشرة |
 | `openPopup` | `number` | `string` | فتح بطاقة المتصل لنفس الرقم (يدوياً من Dial/Contacts/Log) |
 | `pinToggle` | `on` | `boolean` | تثبيت النافذة فوق الكل (يُحفظ في الإعدادات) |
@@ -152,3 +152,13 @@ js.Format(_T("onCallState(%d, '%s')"), call_id, _T("active"));
 * المهمة `Feedback Queue Test` على جهاز ويندوز (`self-hosted`) تشغّل هذا الفحص
   على البناء المنشور في المرآة، فأي كسر في المصادقة أو الجسر يفشل قبل أن
   يصل إلى الموظف.
+
+## قناة التحكم المحلي (native pipe) — تسجيل دخول/خروج تلقائي
+
+خارج جسر `postMessage` أعلاه، يستقبل التطبيق أوامر من العمليات المحلية (native host للإضافة) عبر **named pipe** `\\.\pipe\MaxCareAutoLogin`. هذه ليست جزءاً من جسر الواجهة (الواجهة لا ترسل هذه الرسائل):
+
+- رسالة JSON سطرية تنتهي بـ `\n` بقيمة `cmd=login` مع `extension/password/server/name/agentLoginName` ⇒ `UM_AUTO_LOGIN` ⇒ تسجيل SIP تلقائي في الذاكرة فقط؛ كلمة المرور لا تُكتب على القرص.
+- `{"cmd":"logout"}` ⇒ `UM_AUTO_LOGOUT` ⇒ `PJAccountDelete(true)` + مسح الحساب؛ **بدون `WM_CLOSE`** وبدون `SettingsSave`؛ التطبيق يبقى مفتوحاً.
+- خيط الاستماع يبدأ في `CmicrosipApp::InitInstance()` قبل شاشة الدخول؛ هدف الرسالة `SetAutoLoginTarget` (شاشة الدخول أو `CmainDlg`).
+
+انظر `AUTO_LOGIN_PLAN.md` (مرحلة 3) و`Extension/native-host/mc-host.ps1`.
