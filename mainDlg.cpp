@@ -146,6 +146,7 @@ LRESULT CmainDlg::onRegState2(WPARAM wParam, LPARAM lParam)
 		mainShellDlg->PushRegState(code == 200, headerError);
 		if (code == 200) {
 			mainShellDlg->PushContacts();
+			UpdateQuitVisible();
 		}
 	}
 
@@ -1864,6 +1865,8 @@ void CmainDlg::OnBnClickedMenu()
 
 void CmainDlg::OnBnClickedLogout()
 {
+	autoLoginViaPipe = false;
+	UpdateQuitVisible();
 	accountSettings.AccountDelete(1);
 	accountSettings.accountId = 0;
 	accountSettings.account = Account();
@@ -2353,6 +2356,7 @@ void CmainDlg::ShowTrayIcon()
 void CmainDlg::OnCreated()
 {
 	SetAutoLoginTarget(m_hWnd);
+	UpdateQuitVisible();
 	LRESULT pResult;
 	mainDlg->OnTcnSelchangeTab(NULL, &pResult);
 
@@ -4219,13 +4223,21 @@ LRESULT CmainDlg::onCommandLine(WPARAM wParam, LPARAM lParam)
 }
 
 // Local auto-login: register the given SIP account in place (no disk, no close).
+void CmainDlg::UpdateQuitVisible()
+{
+	if (mainShellDlg && IsWindow(mainShellDlg->m_hWnd) && mainShellDlg->IsWebViewReady())
+		mainShellDlg->SetQuitVisible(!autoLoginViaPipe);
+}
+
 LRESULT CmainDlg::OnAutoLogin(WPARAM wParam, LPARAM lParam)
 {
 	UNREFERENCED_PARAMETER(wParam);
 	AutoLoginData* p = (AutoLoginData*)lParam;
 	if (!p) return 0;
+	autoLoginViaPipe = true;
 	ApplyAutoAccount(*p);
 	delete p;
+	UpdateQuitVisible();
 	return 0;
 }
 
@@ -4239,7 +4251,9 @@ LRESULT CmainDlg::OnAutoLogout(WPARAM wParam, LPARAM lParam)
 	accountSettings.accountId = 0;
 	accountSettings.account = Account();
 	accountSettings.agentLoginName.Empty();
+	autoLoginViaPipe = false;
 	// no SettingsSave(); no WM_CLOSE — app stays alive and idle
+	UpdateQuitVisible();
 	if (mainShellDlg && IsWindow(mainShellDlg->m_hWnd) && mainShellDlg->IsWebViewReady())
 		mainShellDlg->PushRegState(false, _T("not signed in"));
 	UpdateHeaderButtons();

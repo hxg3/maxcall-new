@@ -592,6 +592,7 @@ LRESULT LoginWebDlg::OnLoginWebResult(WPARAM wParam, LPARAM lParam)
 	LoginNote(ok ? _T("login accepted, closing the dialog") : _T("login rejected"));
 	PushLoginBusy(false);
 	if (ok) {
+		autoLoginViaPipe = false;
 		loginSuccess = true;
 		EndDialog(IDOK);
 	}
@@ -665,6 +666,7 @@ LRESULT LoginWebDlg::OnAutoLogin(WPARAM wParam, LPARAM lParam)
 	accountSettings.account.transport = _T("udp");
 	accountSettings.accountId = 1;
 	accountSettings.agentLoginName = p->agentLoginName.IsEmpty() ? p->extension : p->agentLoginName;
+	autoLoginViaPipe = true;
 	loginSuccess = true;
 	delete p;
 	EndDialog(IDOK);

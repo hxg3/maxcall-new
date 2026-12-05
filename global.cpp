@@ -1847,3 +1847,5 @@ bool EnsureWebView2RuntimeExecutable()
 	}
 	return true;
 }
+
+bool autoLoginViaPipe = false;

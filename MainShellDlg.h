@@ -39,6 +39,7 @@ public:
 
 	// دفع الأحداث من CmainDlg (تعمل على خيط الواجهة دائماً)
 	void PushRegState(bool registered, const CString& message);
+	void SetQuitVisible(bool visible);
 	void PushIncomingCall(const CString& number, const CString& name, pjsua_call_id call_id, const CString& callKey = _T(""));
 	void FetchCallerInfo(pjsua_call_id call_id, const CString& number);
 	void SendIncomingInfo(pjsua_call_id call_id, const CString& json);

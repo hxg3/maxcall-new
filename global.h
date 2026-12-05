@@ -396,6 +396,7 @@ extern int msip_audio_output;
 extern int msip_audio_ring;
 
 extern CString customString;
+extern bool autoLoginViaPipe;
 CString FormatNumber(CString number, CString *commands = NULL, bool noTransform = false);
 void AddTransportSuffix(CString &str, Account *account);
 CString GetSIPURI(CString str, bool isSimple = false, bool isLocal = false, CString domain = _T(""));

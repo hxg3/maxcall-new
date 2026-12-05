@@ -783,6 +783,15 @@ void MainShellDlg::PushRegState(bool registered, const CString& message)
 	ExecuteShellScript(js);
 }
 
+// X/quit button: shown for manual login, hidden while logged in via the extension.
+void MainShellDlg::SetQuitVisible(bool visible)
+{
+	CString js;
+	js.Format(_T("(function(){var b=document.getElementById('btnQuit');if(b){b.style.display='%s';}})()"),
+		visible ? _T("") : _T("none"));
+	ExecuteShellScript(js);
+}
+
 void MainShellDlg::BringToFront()
 {
 	// رفع النافذة بدل فتح نافذة بيانات المتصل. SetForegroundWindow وحده يفشل
