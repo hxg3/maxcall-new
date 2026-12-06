@@ -124,7 +124,7 @@ input:focus,textarea:focus{outline:none;box-shadow:0 0 0 2px rgba(8,123,120,0.15
     <span id="hisChevron" class="text-muted text-xs shrink-0">&#9662;</span>
   </button>
   <div id="hisBody"
-    class="hidden mt-1.5 rounded-lg bg-white border border-border px-3 py-2.5 max-h-[200px] overflow-y-auto flex flex-col gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"></div>
+    class="hidden mt-1.5 rounded-lg bg-white border border-border px-3 py-2.5 flex flex-col gap-2"></div>
 </div>
 
 <!-- Name Input -->
