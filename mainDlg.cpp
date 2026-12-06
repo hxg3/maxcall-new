@@ -195,9 +195,6 @@ static void on_call_state(pjsua_call_id call_id, pjsip_event *e)
 		return;
 	}
 
-	if (call_info->state == PJSIP_INV_STATE_DISCONNECTED && call_info->last_status == 481) {
-		return;
-	}
 	call_user_data *user_data = (call_user_data *)pjsua_call_get_user_data(call_info->id);
 	// reset user_data after call transfer
 	if (user_data) {
@@ -6559,6 +6556,15 @@ void CmainDlg::PushCallToShell(pjsua_call_info* call_info, bool answered, bool l
 	CString shellNumber = !sipuri.user.IsEmpty() ? sipuri.user : sipuri.domain;
 	CString shellName = pageContacts ? pageContacts->GetNameByNumber(shellNumber) : _T("");
 	mainShellDlg->PushCallState(call_info->id, state, shellNumber, shellName);
+	if (call_info->state == PJSIP_INV_STATE_DISCONNECTED) {
+		FILE* dbg = fopen("maxcall_debug.log", "a");
+		if (dbg) {
+			fprintf(dbg, "call ended: id=%d role=%d last_status=%d answered=%d local=%d\n",
+				(int)call_info->id, (int)call_info->role, (int)call_info->last_status,
+				answered ? 1 : 0, localHangup ? 1 : 0);
+			fclose(dbg);
+		}
+	}
 	if (call_info->state == PJSIP_INV_STATE_DISCONNECTED && call_info->role == PJSIP_ROLE_UAC) {
 		// One outcome per outgoing call: was it ever answered, and did the
 		// agent end it? A local hangup during ringing must not count as an

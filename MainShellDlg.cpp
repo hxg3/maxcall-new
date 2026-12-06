@@ -665,6 +665,10 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		FetchFeedbackQueue(JsInt(root["offset"], 0));
 		return;
 	}
+	if (action == _T("history")) {
+		FetchHistory();
+		return;
+	}
 	if (action == _T("feedbackMy")) {
 		FetchFeedbackMy();
 		return;

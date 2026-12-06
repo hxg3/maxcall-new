@@ -61,6 +61,8 @@ const _callMeta = new Map();
 let _lastDialed = '';
 /** @type {number} When the tagged task call started (for duration). */
 let _pendingCallStartedAt = 0;
+/** @type {?{tag:string,number:string,localHangup:boolean,dur:number,startedAt:number}} Call waiting for CDR proof. */
+let _pendingOutcome = null;
 /** @type {boolean} Whether the outbound call confirmation dialog is open. */
 let _callConfirmOpen = false;
 /** @type {string} Number waiting for confirmation. */
@@ -488,6 +490,8 @@ const MaxCallBridge = {
 
   /** Request missed-call callback tasks (Missed tab) from C++ (via the bridge → server). */
   missedTasks() { _postToNative({ action: 'missedTasks' }); },
+
+  history() { _postToNative({ action: 'history' }); },
 
   /**
    * Record one missed-callback attempt. counted=0 when the agent hung up
@@ -919,6 +923,7 @@ const MaxCallBridge = {
       arr = Array.isArray(parsed) ? parsed : (parsed && parsed.rows) || [];
     } catch { arr = []; }
     if (!Array.isArray(arr)) arr = [];
+    _resolvePendingFromHistory(arr);
     const list = document.getElementById('logList');
     const empty = document.getElementById('logEmpty');
     if (!list) return;
@@ -1444,11 +1449,12 @@ function _wireUI() {
       b.classList.remove('bg-slate-100', 'text-slate-500');
       b.classList.add('bg-brand', 'text-white');
     }));
-  document.getElementById('fbDialogCancel')?.addEventListener('click', _closeFeedbackDialog);
   document.getElementById('fbDialogSubmit')?.addEventListener('click', () => {
     if (!_fbDialogTask) return;
     const sel = dlg?.querySelector('[data-score].bg-brand');
     const score = sel ? parseInt(sel.dataset.score, 10) : null;
+    // Mandatory card: it stays open until a score is chosen.
+    if (!score) return;
     const comment = document.getElementById('fbComment')?.value.trim() || '';
     MaxCallBridge.feedbackRespond(_fbDialogTask.id, 'done', { score, comment });
     _closeFeedbackDialog();
@@ -1614,8 +1620,11 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
         parts.push(_chip('Inpatient', 'bg-slate-900 text-white'));
         if (t.admission_period) parts.push(_chip(t.admission_period, 'bg-slate-700 text-white'));
       } else {
-        const since = _relSince(vd) || 'today';
-        parts.push(_chip(since, 'bg-slate-900 text-white'));
+        // A full timestamp gives a real duration; a date-only value (fallback)
+        // must not pretend it is "since midnight" — show the day instead.
+        const hasTime = /\d{1,2}:\d{2}/.test(vd);
+        const since = hasTime ? (_relSince(vd) || 'today') : _shortDay(vd);
+        if (since) parts.push(_chip(since, 'bg-slate-900 text-white'));
         if (t.admission_period) parts.push(_chip(t.admission_period, 'bg-slate-700 text-white'));
       }
     }
@@ -1831,6 +1840,21 @@ function _relSince(iso) {
   return day + ' d' + (hh ? ' ' + hh + ' h' : '');
 }
 function _relMissed(iso) { return _relSince(iso); }
+/** Date-only fallback chip: today / yesterday / '6 Dec' (no fake duration). */
+function _shortDay(iso) {
+  const str = String(iso == null ? '' : iso).trim();
+  const m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return '';
+  const OMAN = 4 * 3600 * 1000;
+  const nowLocal = new Date(Date.now() + OMAN);
+  const day = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  const today = new Date(Date.UTC(nowLocal.getUTCFullYear(), nowLocal.getUTCMonth(), nowLocal.getUTCDate()));
+  const diff = Math.round((today - day) / 86400000);
+  if (diff === 0) return 'today';
+  if (diff === 1) return 'yesterday';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return (+m[3]) + ' ' + months[+m[2] - 1];
+}
 
 function _missedCard(t) {
   const phone = _esc(String(t.phone || '').trim());
@@ -1905,21 +1929,49 @@ window.onFeedbackQueue = (jsonText, append) => {
   /**
    * Call outcome pushed by C++ when an outgoing call ends.
    * tag identifies the task that started the call ('' for ordinary calls).
-   * answered = the call was connected; localHangup = the agent ended it.
+   * answered = the SIP leg connected; localHangup = the agent ended it.
+   *
+   * The PBX answers the SIP leg while the customer's phone is still ringing,
+   * so a connected leg is NOT proof that the customer answered. When the leg
+   * connected we wait for the CDR-backed call history and decide from it.
    */
   window.onCallOutcome = function (tag, number, answered, localHangup) {
     tag = String(tag || '');
     answered = answered === true;
     localHangup = localHangup === true;
+    const startedAt = _pendingCallStartedAt || Date.now();
     const dur = _pendingCallStartedAt ? Math.max(0, Math.round((Date.now() - _pendingCallStartedAt) / 1000)) : 0;
     _pendingCallStartedAt = 0;
     if (!tag) return;
+    if (!answered) {
+      // The SIP leg never connected: certainly no answer.
+      _finalizeCallOutcome(tag, number, false, localHangup, dur);
+      return;
+    }
+    _pendingOutcome = { tag: tag, number: String(number || ''), localHangup: localHangup, dur: dur, startedAt: startedAt };
+    // The history arrives ~4s after the call; retry once if the CDR row is late.
+    setTimeout(function retry() {
+      const p = _pendingOutcome;
+      if (!p || p.tag !== tag) return;
+      if (!p.retried) {
+        p.retried = true;
+        try { MaxCallBridge.history(); } catch (e) { /* ignore */ }
+        setTimeout(retry, 8000);
+      } else {
+        _pendingOutcome = null;
+        _finalizeCallOutcome(tag, number, false, localHangup, dur);
+      }
+    }, 12000);
+  };
+
+  /** Apply the (possibly CDR-verified) outcome to its task. */
+  function _finalizeCallOutcome(tag, number, answered, localHangup, dur) {
     if (tag.indexOf('fb:') === 0) {
       const id = Number(tag.slice(3));
       const task = _feedbackTasks.concat(_myTasks).find((x) => Number(x.id) === id)
         || { id: id, phone: String(number || '') };
       if (answered) {
-        // Customer picked up: ask for the rating immediately.
+        // Customer really picked up: ask for the rating immediately.
         _openFeedbackDialog(task);
       } else if (!localHangup) {
         // Remote/automatic no-answer counts as one attempt (closes at 3).
@@ -1935,7 +1987,47 @@ window.onFeedbackQueue = (jsonText, append) => {
       // Missed callback: only a remote/automatic no-answer is an attempt.
       MaxCallBridge.missedAttempt(Number(tag.slice(3)), localHangup ? 0 : 1, dur);
     }
-  };
+  }
+
+  /** Local epoch ms for a 'YYYY-MM-DD HH:MM' history stamp (Asia/Muscat +04). */
+  function _historyMs(s) {
+    const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+    if (!m) return NaN;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - 4 * 3600 * 1000;
+  }
+
+  /** Resolve a waiting call outcome from the CDR-backed history rows. */
+  function _resolvePendingFromHistory(rows) {
+    const p = _pendingOutcome;
+    if (!p || !Array.isArray(rows) || !rows.length) return;
+    const want = String(p.number || '').replace(/\D/g, '');
+    if (!want) return;
+    let best = null;
+    rows.forEach(function (it) {
+      if (!it) return;
+      const num = String(it.number || '').replace(/\D/g, '');
+      if (!num || num.slice(-8) !== want.slice(-8)) return;
+      if (String(it.direction || '') !== 'out') return;
+      const ms = _historyMs(it.time);
+      if (!isNaN(ms) && ms < p.startedAt - 120000) return; // an older call
+      if (!best || String(it.time || '') >= String(best.time || '')) best = it;
+    });
+    if (!best) {
+      // Number was rewritten by the dial plan: the latest outgoing call in the
+      // window is still this one.
+      rows.forEach(function (it) {
+        if (!it || String(it.direction || '') !== 'out') return;
+        const ms = _historyMs(it.time);
+        if (!isNaN(ms) && ms < p.startedAt - 120000) return;
+        if (!best || String(it.time || '') >= String(best.time || '')) best = it;
+      });
+    }
+    if (!best) return;
+    const status = String(best.status || '');
+    const answered = ['outgoing', 'called-back-answered', 'answered', 'answered-by'].indexOf(status) !== -1;
+    _pendingOutcome = null;
+    _finalizeCallOutcome(p.tag, p.number, answered, p.localHangup, p.dur);
+  }
 
   window.MaxCallBridge = MaxCallBridge;
 

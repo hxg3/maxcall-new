@@ -36,6 +36,7 @@
 | `installUpdate` | — | — | بدء تنزيل وتثبيت التحديث المعلَن (زر `#btnUpdateNow`) |
 | `dismissUpdate` | — | — | إخفاء بانر التحديث لهذه الجلسة فقط — لا يُلغي تنزيلاً جارياً ولا يغيّر حالة C++ (`onUpdateState` التالية تُظهره مجدداً) |
 | `feedbackQueue` | — | — | طلب قائمة المهام المستحقة (تبويب Tasks ← لوحة New) من السيرفر |
+| `history` | — | — | إعادة جلب سجل المكالمات (يُستخدم للتحقق من نتيجة آخر مكالمة عبر CDR) |
 | `feedbackMy` | — | — | طلب مهام الموظف قيد العمل (لوحة My): `GET /api/feedback/my` |
 | `feedbackClaim` | `taskId` | `string` | ادعاء مهمة تغذية راجعة ⇒ تُصبح in_progress وتُسنَد للموظف، فتنتقل من New إلى My |
 | `feedbackRespond` | `taskId`, `outcome`, `score?`, `categories?`, `comment?`, `duration_sec?`, `next_attempt_at?` | — | تسجيل استجابة على مهمة (done / no_answer / refused / wrong_number / callback_later / not_applicable) |
