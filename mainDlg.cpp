@@ -4246,6 +4246,9 @@ LRESULT CmainDlg::OnAutoLogout(WPARAM wParam, LPARAM lParam)
 {
 	UNREFERENCED_PARAMETER(wParam);
 	UNREFERENCED_PARAMETER(lParam);
+	// Fully unregister SIP: ask the server to drop registration, then delete.
+	if (pj_ready && pjsua_acc_is_valid(account))
+		pjsua_acc_set_registration(account, PJ_FALSE);
 	PJAccountDelete(true);
 	accountSettings.AccountDelete(1);
 	accountSettings.accountId = 0;
@@ -4255,7 +4258,7 @@ LRESULT CmainDlg::OnAutoLogout(WPARAM wParam, LPARAM lParam)
 	// no SettingsSave(); no WM_CLOSE — app stays alive and idle
 	UpdateQuitVisible();
 	if (mainShellDlg && IsWindow(mainShellDlg->m_hWnd) && mainShellDlg->IsWebViewReady())
-		mainShellDlg->PushRegState(false, _T("not signed in"));
+		mainShellDlg->PushRegState(false, _T("Please sign in to Solver")); // app UI is English-only
 	UpdateHeaderButtons();
 	return 0;
 }
