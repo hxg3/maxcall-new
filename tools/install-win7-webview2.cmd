@@ -29,10 +29,14 @@ if errorlevel 1 (
 echo.
 echo [1/5] Adding maxcall.local to the Windows hosts file...
 attrib -r "%HOSTS%" >nul 2>&1
-findstr /C:"maxcall.local" "%HOSTS%" >nul 2>&1
-if errorlevel 1 (
-  echo.>> "%HOSTS%"
-  echo 192.168.1.32    maxcall.local>> "%HOSTS%"
+rem Never bake a number: refresh the alias with the server's current address.
+rem Optional second argument = current server IP when mDNS is unavailable.
+powershell -NoProfile -Command "$h='%HOSTS%'; if (Test-Path $h) { $lines = @(Get-Content $h | Where-Object { $_ -notmatch 'maxcall\.local' }); Set-Content -Path $h -Value $lines -Encoding ASCII }"
+set "MCIP="
+if not "%~2"=="" set "MCIP=%~2"
+if not defined MCIP for /f "delims=" %%I in ('powershell -NoProfile -Command "try { [Net.Dns]::GetHostAddresses('maxcall.local') ^| Where-Object { $_.AddressFamily -eq 'InterNetwork' } ^| Select-Object -First 1 -ExpandProperty IPAddressToString } catch { '' }"') do set "MCIP=%%I"
+if defined MCIP (
+  echo %MCIP%    maxcall.local>> "%HOSTS%"
   if errorlevel 1 (
     echo ERROR: cannot write "%HOSTS%". Check antivirus / file permissions.
     echo.
@@ -41,7 +45,7 @@ if errorlevel 1 (
   )
   echo OK: entry added.
 ) else (
-  echo OK: entry already present.
+  echo WARNING: maxcall.local did not resolve. Re-run with the server's current IP as the second argument.
 )
 ipconfig /flushdns >nul 2>&1
 
