@@ -2048,12 +2048,14 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
     row.querySelector('p').textContent = t.patient_name || '—';
     row.querySelector('[data-chips]').innerHTML = _chipsHtml(t);
     row.querySelector('[data-meta]').textContent = (t.phone || '') + ' · ' + attempts;
-    row.querySelector('[data-act="call"]').addEventListener('click', () => {
+    const callBtn = row.querySelector('[data-act="call"]');
+    if (callBtn) callBtn.addEventListener('click', () => {
       MaxCallBridge.feedbackClaim(t.id);
       MaxCallBridge.makeCall(t.phone);
       _switchTab('tabDial');
     });
-    row.querySelector('[data-act="popup"]').addEventListener('click', () => { MaxCallBridge.openPopup(t.phone); });
+    const popupBtn = row.querySelector('[data-act="popup"]');
+    if (popupBtn) popupBtn.addEventListener('click', () => { MaxCallBridge.openPopup(t.phone); });
     list.appendChild(row);
   }
 
@@ -2098,7 +2100,7 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
       return;
     }
     if (empty) empty.classList.add('hidden');
-    arr.forEach((t) => _appendTaskRow(t, list));
+    arr.forEach((t) => { try { _appendTaskRow(t, list); } catch (e) { /* one bad row must not stop the rest */ } });
     _feedbackTasks = _feedbackTasks.concat(arr);
     _updateFeedbackLoadMore(Boolean(payload.has_more));
     _setFeedbackCounts();
