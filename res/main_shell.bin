@@ -121,6 +121,15 @@ Check your Browserslist config to be sure that your targets are set up correctly
       </div>
     </header>
 
+    <!-- Sign-in-required overlay: shown when not registered -->
+    <div id="signInScreen" class="hidden fixed inset-0 z-50 bg-white/95 backdrop-blur-sm grid place-items-center p-6 text-center">
+      <div class="max-w-xs space-y-3">
+        <div class="mx-auto h-10 w-10 rounded-full bg-rose-500/15 grid place-items-center text-rose-600 text-lg">!</div>
+        <p id="signInMsg" class="text-base font-bold text-slate-800">Please sign in to Solver</p>
+        <p class="text-xs text-slate-500">Your session in Solver ended. Sign in again to continue.</p>
+      </div>
+    </div>
+
     <!-- 6. Engine banner -->
     <div id="engineBanner" class="flex items-center justify-between gap-2 border-b border-slate-100 bg-sky-50 px-3 py-2">
       <p class="text-xs font-medium text-sky-800">Connecting to engine…</p>
@@ -900,6 +909,9 @@ const MaxCallBridge = {
     if (txt) txt.textContent = registered ? 'Registered' : 'Offline';
     // do not touch btnQuit here; visibility is owned by onQuitVisible
     applyQuit();
+    // sign-in screen covers the UI when not registered
+    if (registered) hideSignInScreen();
+    else if (_gotFirstReg) showSignInScreen(message);
     if (!_gotFirstReg) {
       _gotFirstReg = true;
       document.getElementById('engineBanner')?.classList.add('hidden');
@@ -1859,6 +1871,22 @@ function _hideContextTab() {
 }
 
 // Global entry points called by C++ via ExecuteScript.
+function showSignInScreen(message) {
+  const el = document.getElementById('signInScreen');
+  const msg = document.getElementById('signInMsg');
+  const text = (message && String(message).trim()) || 'Please sign in to Solver';
+  if (msg) msg.textContent = text;
+  if (el) el.classList.remove('hidden');
+  window.__signInShown = true;
+}
+function hideSignInScreen() {
+  const el = document.getElementById('signInScreen');
+  if (el) el.classList.add('hidden');
+  window.__signInShown = false;
+}
+window.showSignInScreen = showSignInScreen;
+window.hideSignInScreen = hideSignInScreen;
+
 function applyQuit() {
   const b = document.getElementById('btnQuit');
   if (b) b.style.display = (window.__quitVisible === false) ? 'none' : '';

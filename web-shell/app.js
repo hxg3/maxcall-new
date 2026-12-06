@@ -500,6 +500,9 @@ const MaxCallBridge = {
     if (txt) txt.textContent = registered ? 'Registered' : 'Offline';
     // do not touch btnQuit here; visibility is owned by onQuitVisible
     applyQuit();
+    // sign-in screen covers the UI when not registered
+    if (registered) hideSignInScreen();
+    else if (_gotFirstReg) showSignInScreen(message);
     if (!_gotFirstReg) {
       _gotFirstReg = true;
       document.getElementById('engineBanner')?.classList.add('hidden');
@@ -1459,6 +1462,22 @@ function _hideContextTab() {
 }
 
 // Global entry points called by C++ via ExecuteScript.
+function showSignInScreen(message) {
+  const el = document.getElementById('signInScreen');
+  const msg = document.getElementById('signInMsg');
+  const text = (message && String(message).trim()) || 'Please sign in to Solver';
+  if (msg) msg.textContent = text;
+  if (el) el.classList.remove('hidden');
+  window.__signInShown = true;
+}
+function hideSignInScreen() {
+  const el = document.getElementById('signInScreen');
+  if (el) el.classList.add('hidden');
+  window.__signInShown = false;
+}
+window.showSignInScreen = showSignInScreen;
+window.hideSignInScreen = hideSignInScreen;
+
 function applyQuit() {
   const b = document.getElementById('btnQuit');
   if (b) b.style.display = (window.__quitVisible === false) ? 'none' : '';
