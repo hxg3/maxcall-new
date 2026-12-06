@@ -1331,7 +1331,7 @@ const MaxCallBridge = {
       arr = Array.isArray(parsed) ? parsed : (parsed && parsed.rows) || [];
     } catch { arr = []; }
     if (!Array.isArray(arr)) arr = [];
-    _resolvePendingFromHistory(arr);
+    if (typeof window.__resolvePendingFromHistory === 'function') window.__resolvePendingFromHistory(arr);
     const list = document.getElementById('logList');
     const empty = document.getElementById('logEmpty');
     if (!list) return;
@@ -2436,6 +2436,7 @@ window.onFeedbackQueue = (jsonText, append) => {
     _pendingOutcome = null;
     _finalizeCallOutcome(p.tag, p.number, answered, p.localHangup, p.dur);
   }
+  window.__resolvePendingFromHistory = _resolvePendingFromHistory;
 
   window.MaxCallBridge = MaxCallBridge;
 
