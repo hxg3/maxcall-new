@@ -2004,11 +2004,12 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
     const vd = String(t.last_event_date || t.visit_date || '').trim();
     if (vd) {
       if (t.is_inpatient) {
-        parts.push(_chip('منوم', 'bg-slate-900 text-white'));
+        parts.push(_chip('Inpatient', 'bg-slate-900 text-white'));
         if (t.admission_period) parts.push(_chip(t.admission_period, 'bg-slate-700 text-white'));
       } else {
         const since = _relSince(vd) || 'today';
         parts.push(_chip(since, 'bg-slate-900 text-white'));
+        if (t.admission_period) parts.push(_chip(t.admission_period, 'bg-slate-700 text-white'));
       }
     }
     const code = String(t.pat_payer_code || '').toUpperCase();
@@ -2100,7 +2101,8 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
       return;
     }
     if (empty) empty.classList.add('hidden');
-    arr.forEach((t) => { try { _appendTaskRow(t, list); } catch (e) { /* one bad row must not stop the rest */ } });
+    // The still-admitted patient has no task; it appears only after discharge.
+    arr.filter((t) => !t.is_inpatient).forEach((t) => { try { _appendTaskRow(t, list); } catch (e) { /* one bad row must not stop the rest */ } });
     _feedbackTasks = _feedbackTasks.concat(arr);
     _updateFeedbackLoadMore(Boolean(payload.has_more));
     _setFeedbackCounts();
