@@ -1744,7 +1744,7 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
 
   /** Called by C++ via ExecuteScript when the due-task queue arrives from the server. */
   const _MISSED_CALL_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg>';
-var _MISSED_INFO_SVG = '<span class="text-xl font-black leading-none">!</span>';
+var _MISSED_INFO_SVG = '<span class="text-lg font-semibold leading-none">!</span>';
 
 /* ---- Missed callback tasks (Missed tab) ---- */
 let _missedTasks = [];
