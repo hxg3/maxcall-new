@@ -983,7 +983,7 @@ function _renderContacts(query) {
       '<span class="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ' + dot + '"></span></div>' +
       '<div class="min-w-0"><p class="truncate text-xs font-bold select-text"></p><p class="text-[11px] text-slate-400 select-text" dir="ltr"></p></div></div>' +
       '<div class="flex shrink-0 items-center gap-1">' +
-      '<button data-act="info" title="Caller details" aria-label="Caller details" class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 active:scale-95">' + _MISSED_INFO_SVG + '</button>' +
+      '<button data-act="info" title="Caller details" aria-label="Caller details" class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 text-white active:scale-95">' + _MISSED_INFO_SVG + '</button>' +
       '<button data-act="call" title="Call" aria-label="Call" class="flex h-7 w-7 items-center justify-center rounded-full bg-teal-700/10 text-teal-800 active:scale-95"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg></button></div>';
     row.querySelector('span span').textContent = (c.name || c.number || '?').charAt(0).toUpperCase();
     row.querySelector('p').textContent = c.name || c.number;
@@ -1041,7 +1041,7 @@ function _buildLogRow(opts) {
     '<p class="truncate text-[11px] text-slate-400 select-text"></p></div></div>' +
     '<div class="flex shrink-0 items-center gap-1.5">' +
     '<span class="rounded-full px-2 py-0.5 text-[11px] font-bold ' + badge + '">' + label + '</span>' +
-    '<button data-act="info" title="Caller details" aria-label="Caller details" class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 active:scale-95">' + _MISSED_INFO_SVG + '</button>' +
+    '<button data-act="info" title="Caller details" aria-label="Caller details" class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 text-white active:scale-95">' + _MISSED_INFO_SVG + '</button>' +
     (withRedial ? '<button data-act="redial" title="Redial" aria-label="Redial" class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg></button>' : '') + '</div>';
   row.querySelectorAll('p')[0].textContent = number || name || 'Unknown';
   row.querySelectorAll('p')[1].textContent = (name || number || 'Unknown') + ' • ' + time;
@@ -1612,7 +1612,7 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
     row.innerHTML +=
       '<div class="flex shrink-0 items-center gap-1.5">' +
       _taskBtn('call', 'Call', 'bg-emerald-500 text-white', CALL_SVG) +
-      _taskBtn('popup', 'Caller details', 'bg-slate-100 text-slate-500', _MISSED_INFO_SVG) +
+      _taskBtn('popup', 'Caller details', 'bg-slate-900 text-white', _MISSED_INFO_SVG) +
       '</div>';
     row.querySelector('p').textContent = t.patient_name || '—';
     row.querySelector('[data-chips]').innerHTML = _chipsHtml(t);
@@ -1731,7 +1731,7 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
 
   /** Called by C++ via ExecuteScript when the due-task queue arrives from the server. */
   const _MISSED_CALL_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg>';
-var _MISSED_INFO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
+var _MISSED_INFO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v5M12 16h.01"/></svg>';
 
 /* ---- Missed callback tasks (Missed tab) ---- */
 let _missedTasks = [];
@@ -1755,12 +1755,14 @@ function _relSince(iso) {
   const str = String(iso == null ? '' : iso).trim();
   if (!str) return '';
   let ms;
+  const OMAN = 4 * 3600 * 1000; // app + DB are Asia/Muscat +04; stored stamps have no tz suffix
+  const hasTz = /[zZ]|[+-]\d{2}:?\d{2}$/.test(str);
   const rx = str.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.test(str);
-  if (rx) {
-    ms = new Date(+rx[1], +rx[2] - 1, +rx[3], +rx[4], +rx[5], +(rx[6] || 0)).getTime(); // local
-  } else if (dateOnly) {
-    const p = str.split('-'); ms = new Date(+p[0], +p[1] - 1, +p[2], 0, 0, 0).getTime(); // local midnight
+  if (rx && !hasTz) {
+    ms = Date.UTC(+rx[1], +rx[2] - 1, +rx[3], +rx[4], +rx[5], +(rx[6] || 0)) - OMAN; // local +04
+  } else if (dateOnly && !hasTz) {
+    const p = str.split('-'); ms = Date.UTC(+p[0], +p[1] - 1, +p[2], 0, 0, 0) - OMAN; // local midnight +04
   } else {
     ms = Date.parse(str.replace(' ', 'T'));
     if (isNaN(ms)) return '';
@@ -1798,7 +1800,7 @@ function _missedCard(t) {
     + '<div class="min-w-0"><p class="truncate text-xs font-bold select-text">' + name + '</p></div>'
     + '<div class="flex shrink-0 items-center gap-1.5">'
     + '<button type="button" data-mact="call" data-num="' + phone + '" title="Call" aria-label="Call" class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500 text-white active:scale-95">' + _MISSED_CALL_SVG + '</button>'
-    + '<button type="button" data-mact="popup" data-num="' + phone + '" title="Caller details" aria-label="Caller details" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 active:scale-95">' + _MISSED_INFO_SVG + '</button>'
+    + '<button type="button" data-mact="popup" data-num="' + phone + '" title="Caller details" aria-label="Caller details" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-white active:scale-95">' + _MISSED_INFO_SVG + '</button>'
     + '</div></div>'
     + '<div data-chips class="mt-1.5 flex flex-wrap items-center gap-1">' + chips.join('') + '</div>'
     + '<p class="mt-1 truncate text-[11px] select-text" dir="ltr">' + phone
