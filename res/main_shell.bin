@@ -1992,10 +1992,15 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
         : rawAge));
     }
     if (t.pat_nationality) parts.push(_chip(String(t.pat_nationality).slice(0, 12)));
-    const vd = String(t.visit_date || '').trim();
+    const vd = String(t.last_event_date || t.visit_date || '').trim();
     if (vd) {
-      const since = _relSince(vd) || 'today';
-      parts.push(_chip(since, 'bg-slate-900 text-white'));
+      if (t.is_inpatient) {
+        parts.push(_chip('منوم', 'bg-slate-900 text-white'));
+        if (t.admission_period) parts.push(_chip(t.admission_period, 'bg-slate-700 text-white'));
+      } else {
+        const since = _relSince(vd) || 'today';
+        parts.push(_chip(since, 'bg-slate-900 text-white'));
+      }
     }
     const code = String(t.pat_payer_code || '').toUpperCase();
     if (code) {
@@ -2018,11 +2023,19 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
   function _appendTaskRow(t, list) {
     const row = _taskCard();
     const attempts = String(t.attempts || 0) + '/' + String(t.max_attempts || 3);
-    row.innerHTML +=
-      '<div class="flex shrink-0 items-center gap-1.5">' +
-      _taskBtn('call', 'Call', 'bg-emerald-500 text-white', CALL_SVG) +
-      _taskBtn('popup', 'Caller details', 'bg-slate-800 text-white', _MISSED_INFO_SVG) +
-      '</div>';
+    // المريض المنوم: لا تُنشأ له مهمة اتصال؛ تُضاف من آخر يوم له عند خروجه مع توضيح الفترة.
+    if (t.is_inpatient) {
+      row.innerHTML +=
+        '<div class="flex shrink-0 items-center gap-1.5">' +
+        _taskBtn('info', 'مريض منوم', 'bg-slate-400 text-white opacity-60', _MISSED_INFO_SVG) +
+        '</div>';
+    } else {
+      row.innerHTML +=
+        '<div class="flex shrink-0 items-center gap-1.5">' +
+        _taskBtn('call', 'Call', 'bg-emerald-500 text-white', CALL_SVG) +
+        _taskBtn('popup', 'Caller details', 'bg-slate-800 text-white', _MISSED_INFO_SVG) +
+        '</div>';
+    }
     row.querySelector('p').textContent = t.patient_name || '—';
     row.querySelector('[data-chips]').innerHTML = _chipsHtml(t);
     row.querySelector('[data-meta]').textContent = (t.phone || '') + ' · ' + attempts;
