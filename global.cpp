@@ -828,7 +828,13 @@ static DWORD WINAPI URLGetAsyncThread(LPVOID lpParam)
 					pFile->SetOption(INTERNET_OPTION_USERNAME, strUsername.GetBuffer(), strUsername.GetLength());
 					pFile->SetOption(INTERNET_OPTION_PASSWORD, strPassword.GetBuffer(), strPassword.GetLength());
 				}
-				pFile->SetOption(INTERNET_OPTION_CONNECT_TIMEOUT, 10000);
+				// مهام الـ feedback قد تحمل 120+ صفاً (~85KB)؛ 10s قديماً كانت تسبب
+				// CInternetException ⇒ statusCode=0 ⇒ تفريغ القائمة بشكل متقطع.
+				DWORD connTimeout = 30000;
+				DWORD recvTimeout = 30000;
+				pFile->SetOption(INTERNET_OPTION_CONNECT_TIMEOUT, &connTimeout, sizeof(connTimeout));
+				pFile->SetOption(INTERNET_OPTION_RECEIVE_TIMEOUT, &recvTimeout, sizeof(recvTimeout));
+				pFile->SetOption(INTERNET_OPTION_SEND_TIMEOUT, &connTimeout, sizeof(connTimeout));
 
 				bool status = pFile->SendRequest(requestHeaders, (LPVOID)strFormData.GetBuffer(), strFormData.GetLength());
 				strFormData.ReleaseBuffer();
