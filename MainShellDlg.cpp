@@ -787,8 +787,7 @@ void MainShellDlg::PushRegState(bool registered, const CString& message)
 void MainShellDlg::SetQuitVisible(bool visible)
 {
 	CString js;
-	js.Format(_T("(function(){var b=document.getElementById('btnQuit');if(b){b.style.display='%s';}})()"),
-		visible ? _T("") : _T("none"));
+	js.Format(_T("onQuitVisible(%s)"), visible ? _T("true") : _T("false"));
 	ExecuteShellScript(js);
 }
 

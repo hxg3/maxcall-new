@@ -498,6 +498,8 @@ const MaxCallBridge = {
     const txt = document.getElementById('regText');
     if (dot) dot.className = 'h-2 w-2 rounded-full ' + (registered ? 'bg-emerald-400' : 'bg-rose-400');
     if (txt) txt.textContent = registered ? 'Registered' : 'Offline';
+    // do not touch btnQuit here; visibility is owned by onQuitVisible
+    applyQuit();
     if (!_gotFirstReg) {
       _gotFirstReg = true;
       document.getElementById('engineBanner')?.classList.add('hidden');
@@ -1387,6 +1389,7 @@ function _wireUI() {
 
   document.getElementById('btnMinimize')?.addEventListener('click', () => MaxCallBridge.minimizeApp());
   document.getElementById('btnQuit')?.addEventListener('click', () => MaxCallBridge.quitApp());
+  applyQuit();
   document.getElementById('btnRetry')?.addEventListener('click', () => MaxCallBridge.getData());
 
   document.getElementById('btnUpdateNow')?.addEventListener('click', () => MaxCallBridge.installUpdate());
@@ -1456,6 +1459,11 @@ function _hideContextTab() {
 }
 
 // Global entry points called by C++ via ExecuteScript.
+function applyQuit() {
+  const b = document.getElementById('btnQuit');
+  if (b) b.style.display = (window.__quitVisible === false) ? 'none' : '';
+}
+window.onQuitVisible = (visible) => { window.__quitVisible = !!visible; applyQuit(); };
 window.onRegState = (...a) => MaxCallBridge.onRegState(...a);
 window.onCallState = (...a) => MaxCallBridge.onCallState(...a);
 window.onIncomingCall = (...a) => { MaxCallBridge.onIncomingCall(...a); setTimeout(_fetchMissedTasks, 2000); };
