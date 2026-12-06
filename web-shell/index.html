@@ -200,7 +200,7 @@
           <button id="fbSubMy" role="tab" aria-controls="fbPaneMy" class="flex flex-1 items-center justify-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-slate-400"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3 w-3"><path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg><span>My</span><span id="fbMyCount" class="font-medium text-slate-400">0</span></button>
         </div>
         <div id="fbPaneNew" role="tabpanel">
-          <div id="feedbackList" class="h-[300px] max-h-[300px] space-y-1.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"></div>
+          <div id="feedbackList" class="max-h-[70vh] space-y-1.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"></div>
           <div class="mt-1.5 flex items-center justify-between gap-2">
             <span id="feedbackLoadInfo" class="text-[10px] text-slate-400" dir="ltr"></span>
             <button id="feedbackLoadMore" type="button" class="hidden shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 active:scale-95 disabled:opacity-50">Load more</button>
@@ -208,7 +208,7 @@
           <p id="feedbackEmpty" class="rounded-2xl border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400">No tasks due right now.</p>
         </div>
         <div id="fbPaneMy" role="tabpanel" class="hidden">
-          <div id="myList" class="h-[300px] max-h-[300px] space-y-1.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"></div>
+          <div id="myList" class="max-h-[70vh] space-y-1.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"></div>
           <p id="myEmpty" class="rounded-2xl border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400">Nothing here. Call a task from New and it moves to My.</p>
         </div>
         <div id="feedbackError" class="hidden rounded-2xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 flex items-center gap-2">

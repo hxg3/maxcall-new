@@ -1507,6 +1507,8 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
   let _myTasks = [];
   /** Task id currently open in the feedback dialog. */
   let _fbDialogTask = null;
+  /** Signature of the last full queue render, to skip identical re-renders. */
+  let _lastFeedbackSig = null;
 
   /** Update the notification bubble on the Tasks tab icon + pane counters. */
   function _setFeedbackCounts() {
@@ -1547,6 +1549,13 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
   function _fetchFeedbackMy() {
     MaxCallBridge.feedbackMy();
   }
+
+  // Keep the Tasks tab live like the Missed tab, but only while it is visible
+  // and no request is in flight (the render dedupe above avoids any flicker).
+  setInterval(function () {
+    const tab = document.getElementById('tabFeedback');
+    if (tab && !tab.classList.contains('hidden') && !_feedbackLoading) _fetchFeedbackQueue();
+  }, 15000);
 
   /** Shared task card shell (name + chips + meta, actions right). */
   function _taskCard() {
@@ -1648,6 +1657,16 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
     if (typeof payload.total === 'number') _feedbackTotal = payload.total;
     else if (!append) _feedbackTotal = arr.length;
     _feedbackLoading = false;
+
+    // Same payload as the last full render: keep the DOM (and scroll position)
+    // untouched so the auto-refresh never yanks the list back to the top.
+    const _sig = String(jsonText || '');
+    if (!append && ok && _sig === _lastFeedbackSig) {
+      _updateFeedbackLoadMore(Boolean(payload && payload.has_more));
+      _setFeedbackCounts();
+      return;
+    }
+    if (!append) _lastFeedbackSig = _sig;
 
     const list = document.getElementById('feedbackList');
     const empty = document.getElementById('feedbackEmpty');
