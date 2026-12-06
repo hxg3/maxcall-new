@@ -1188,6 +1188,11 @@ void msip_call_hangup_fast(pjsua_call_id call_id, pjsua_call_info *p_call_info)
 		pjsua_conf_disconnect(0, p_call_info->conf_slot);
 	}
 	call_user_data* user_data = (call_user_data*)pjsua_call_get_user_data(call_id);
+	if (user_data) {
+		user_data->CS.Lock();
+		user_data->hangup = true;   // locally ended: never counts as a no-answer attempt
+		user_data->CS.Unlock();
+	}
 	if (pjsua_call_hangup(call_id, 0, NULL, NULL) == PJ_SUCCESS) {
 		mainDlg->messagesDlg->OnEndCall(p_call_info, user_data);
 	}

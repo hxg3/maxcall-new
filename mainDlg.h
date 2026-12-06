@@ -177,7 +177,7 @@ public:
 	void ShowCrmPopup(CString number, CString name, pjsua_call_id call_id);
 	void ShowMainShell();
 	bool IsModernShellActive();
-	void PushCallToShell(pjsua_call_info* call_info);
+	void PushCallToShell(pjsua_call_info* call_info, bool answered, bool localHangup);
 	void ShowRingingDialogs();
 #ifdef _GLOBAL_VIDEO
 	Preview* previewWin;

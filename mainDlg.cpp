@@ -233,6 +233,7 @@ static void on_call_state(pjsua_call_id call_id, pjsip_event *e)
 		msip_call_unhold(call_info);
 		break;
 	case PJSIP_INV_STATE_CONFIRMED:
+		user_data->confirmed = true;
 		// Local ringback may have moved the shared sound device to the ring
 		// speaker. The conversation must always come back to the call device.
 		msip_set_sound_device(msip_audio_output, true);
@@ -573,7 +574,10 @@ LRESULT CmainDlg::onCallState(WPARAM wParam, LPARAM lParam)
 	user_data->CS.Unlock();
 
 	//-- modern shell: call state (call_info still valid here)
-	PushCallToShell(call_info);
+	bool shellAnswered = (call_info->connect_duration.sec > 0 || call_info->connect_duration.msec > 0)
+		|| (user_data && user_data->confirmed);
+	bool shellLocalHangup = user_data && user_data->hangup;
+	PushCallToShell(call_info, shellAnswered, shellLocalHangup);
 
 	// Multi-call: when a call ends, focus the remaining one AND remove any hold,
 	// so the agent can immediately speak (no 'focused but still held' dead call).
@@ -6524,7 +6528,7 @@ bool CmainDlg::IsModernShellActive()
 	return mainShellDlg && IsWindow(mainShellDlg->m_hWnd) && mainShellDlg->IsWindowVisible();
 }
 
-void CmainDlg::PushCallToShell(pjsua_call_info* call_info)
+void CmainDlg::PushCallToShell(pjsua_call_info* call_info, bool answered, bool localHangup)
 {
 	if (!mainShellDlg || !IsWindow(mainShellDlg->m_hWnd) || !mainShellDlg->IsWebViewReady()) {
 		return;
@@ -6555,6 +6559,12 @@ void CmainDlg::PushCallToShell(pjsua_call_info* call_info)
 	CString shellNumber = !sipuri.user.IsEmpty() ? sipuri.user : sipuri.domain;
 	CString shellName = pageContacts ? pageContacts->GetNameByNumber(shellNumber) : _T("");
 	mainShellDlg->PushCallState(call_info->id, state, shellNumber, shellName);
+	if (call_info->state == PJSIP_INV_STATE_DISCONNECTED && call_info->role == PJSIP_ROLE_UAC) {
+		// One outcome per outgoing call: was it ever answered, and did the
+		// agent end it? A local hangup during ringing must not count as an
+		// attempt, while a remote/automatic no-answer does.
+		mainShellDlg->PushCallOutcome(shellNumber, answered, localHangup);
+	}
 }
 
 void CmainDlg::ShowRingingDialogs()

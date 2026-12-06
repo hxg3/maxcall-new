@@ -183,6 +183,7 @@ BEGIN_MESSAGE_MAP(MainShellDlg, CBaseDialog)
 	ON_MESSAGE(WM_SHELL_HISTORY, &MainShellDlg::OnShellHistory)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_RESULT, &MainShellDlg::OnShellFeedbackResult)
 	ON_MESSAGE(WM_SHELL_MISSED_RESULT, &MainShellDlg::OnShellMissedResult)
+	ON_MESSAGE(WM_SHELL_MISSED_ACTION, &MainShellDlg::OnShellMissedAction)
 	ON_MESSAGE(WM_SHELL_ALLDAY_RESULT, &MainShellDlg::OnShellAllDayOverrideResult)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_MY, &MainShellDlg::OnShellFeedbackMy)
 	ON_MESSAGE(WM_SHELL_FEEDBACK_ACTION, &MainShellDlg::OnShellFeedbackAction)
@@ -513,6 +514,9 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		CString number = JsStringToCString(root["number"]);
 		number.Trim();
 		if (!number.IsEmpty()) {
+			// Optional task tag echoed back with the call outcome (fb:<id>, mc:<id>).
+			m_callTag = JsStringToCString(root["tag"]);
+			m_callTag.Trim();
 			mainDlg->MakeCall(number);
 		}
 		return;
@@ -669,6 +673,29 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		FetchMissedTasks();
 		return;
 	}
+	if (action == _T("missedAttempt")) {
+		CString taskId = JsStringToCString(root["taskId"]);
+		taskId.Trim();
+		if (taskId.IsEmpty()) {
+			return;
+		}
+		CString username = accountSettings.agentLoginName;
+		if (username.IsEmpty()) username = accountSettings.account.username;
+		CString password = accountSettings.account.password;
+		if (username.IsEmpty() || password.IsEmpty()) {
+			return;
+		}
+		CString headers = _T("Content-Type: application/x-www-form-urlencoded\r\nAuthorization: ")
+			+ MakeBasicAuthHeader(username, password);
+		CString postData;
+		postData.Format(_T("counted=%d&duration_sec=%d"),
+			root.isMember("counted") ? root["counted"].asInt() : 1,
+			root.isMember("duration_sec") ? root["duration_sec"].asInt() : 0);
+		CString url;
+		url.Format(_T("http://maxcall.local:3001/api/missed-tasks/%s/attempt"), (LPCTSTR)taskId);
+		URLGetAsync(url, m_hWnd, WM_SHELL_MISSED_ACTION, true, postData, headers);
+		return;
+	}
 	// الإجراءات (ادعاء / استجابة / تخطي) كلها POST على نفس النقاط، فتشترك في
 	// نفس بيانات الموظف ونفس ترويسة Basic auth.
 	if (action == _T("feedbackClaim") || action == _T("feedbackRespond") || action == _T("feedbackSkip")) {
@@ -685,41 +712,47 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 			if (fp) { fprintf(fp, "shell: feedback action skipped - no agent credentials\n"); fclose(fp); }
 			return;
 		}
-		CString headers = _T("Authorization: ") + MakeBasicAuthHeader(username, password);
+		// JSON body: form encoding broke on comments containing &, = or Arabic,
+		// and the server parses JSON reliably.
+		CString headers = _T("Content-Type: application/json\r\nAuthorization: ")
+			+ MakeBasicAuthHeader(username, password);
 
 		CString url;
-		CString postData;
+		Json::Value body(Json::objectValue);
 		if (action == _T("feedbackClaim")) {
 			url.Format(_T("http://maxcall.local:3001/api/feedback/task/%s/claim"), (LPCTSTR)taskId);
 		}
 		else if (action == _T("feedbackRespond")) {
 			CString outcome = JsStringToCString(root["outcome"]);
 			outcome.Trim();
-			CString score;
+			body["outcome"] = std::string((LPCSTR)CT2A(outcome, CP_UTF8));
 			if (root.isMember("score")) {
-				score.Format(_T("%d"), root["score"].asInt());
+				body["score"] = root["score"].asInt();
 			}
-			CString categories = JsStringToCString(root["categories"]);
-			CString comment = JsStringToCString(root["comment"]);
-			CString duration;
+			if (root.isMember("categories")) {
+				CString categories = JsStringToCString(root["categories"]);
+				body["categories"] = std::string((LPCSTR)CT2A(categories, CP_UTF8));
+			}
+			if (root.isMember("comment")) {
+				CString comment = JsStringToCString(root["comment"]);
+				body["comment"] = std::string((LPCSTR)CT2A(comment, CP_UTF8));
+			}
 			if (root.isMember("duration_sec")) {
-				duration.Format(_T("%d"), root["duration_sec"].asInt());
+				body["duration_sec"] = root["duration_sec"].asInt();
 			}
-			CString nextAttempt = JsStringToCString(root["next_attempt_at"]);
-			postData.Format(_T("outcome=%s&score=%s&categories=%s&comment=%s&duration_sec=%s&next_attempt_at=%s"),
-				(LPCSTR)CT2A(outcome, CP_UTF8),
-				(LPCSTR)CT2A(score, CP_UTF8),
-				(LPCSTR)CT2A(categories, CP_UTF8),
-				(LPCSTR)CT2A(comment, CP_UTF8),
-				(LPCSTR)CT2A(duration, CP_UTF8),
-				(LPCSTR)CT2A(nextAttempt, CP_UTF8));
+			if (root.isMember("next_attempt_at")) {
+				CString nextAttempt = JsStringToCString(root["next_attempt_at"]);
+				body["next_attempt_at"] = std::string((LPCSTR)CT2A(nextAttempt, CP_UTF8));
+			}
 			url.Format(_T("http://maxcall.local:3001/api/feedback/task/%s/respond"), (LPCTSTR)taskId);
 		}
 		else {
 			CString reason = JsStringToCString(root["reason"]);
-			postData.Format(_T("reason=%s"), (LPCSTR)CT2A(reason, CP_UTF8));
+			body["reason"] = std::string((LPCSTR)CT2A(reason, CP_UTF8));
 			url.Format(_T("http://maxcall.local:3001/api/feedback/task/%s/skip"), (LPCTSTR)taskId);
 		}
+		Json::FastWriter writer;
+		CString postData(CA2T(writer.write(body).c_str(), CP_UTF8));
 		URLGetAsync(url, m_hWnd, WM_SHELL_FEEDBACK_ACTION, true, postData, headers);
 	}
 }
@@ -932,6 +965,21 @@ void MainShellDlg::PushCallState(pjsua_call_id call_id, const CString& state, co
 	CString js;
 	js.Format(_T("onCallState(%d, '%s', '%s', '%s')"),
 		call_id, state, EscapeJs(showNumber), EscapeJs(showName));
+	ExecuteShellScript(js);
+}
+
+void MainShellDlg::PushCallOutcome(const CString& number, bool answered, bool localHangup)
+{
+	// The web shell decides what an ended call means for the task it started:
+	// answered -> rating card, remote no-answer -> count an attempt,
+	// agent hangup during ringing -> count nothing.
+	CString tag = m_callTag;
+	m_callTag.Empty();
+	CString js;
+	js.Format(_T("onCallOutcome('%s', '%s', %s, %s)"),
+		EscapeJs(tag), EscapeJs(number),
+		answered ? _T("true") : _T("false"),
+		localHangup ? _T("true") : _T("false"));
 	ExecuteShellScript(js);
 }
 
@@ -1269,6 +1317,19 @@ LRESULT MainShellDlg::OnShellMissedResult(WPARAM wParam, LPARAM lParam)
 		else {
 			ExecuteShellScript(_T("onMissedTasks('{\"ok\":false,\"data\":[]}')"));
 		}
+	}
+	return 0;
+}
+
+LRESULT MainShellDlg::OnShellMissedAction(WPARAM wParam, LPARAM lParam)
+{
+	URLGetAsyncData* result = (URLGetAsyncData*)wParam;
+	if (result) {
+		if (result->statusCode >= 200 && result->statusCode < 300) {
+			// A counted attempt may close the task, an uncounted one leaves it.
+			FetchMissedTasks();
+		}
+		delete result;
 	}
 	return 0;
 }

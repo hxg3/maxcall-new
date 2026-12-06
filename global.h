@@ -343,6 +343,7 @@ struct call_user_data
 	pjsua_recorder_id recorder_id;
 	pj_timer_entry auto_hangup_timer;
 	bool hangup;
+	bool confirmed;
 	msip_srtp_type srtp;
 	int rx_pkt_prev;
 	int rx_loss_prev;
@@ -362,6 +363,7 @@ struct call_user_data
 	call_user_data(pjsua_call_id call_id): tonegen_data(NULL)
 		,recorder_id(PJSUA_INVALID_ID)
 		,hangup(false)
+		,confirmed(false)
 		,inConference(false)
 		,autoAnswer(false)
 		,forwarding(false)

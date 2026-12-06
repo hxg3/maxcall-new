@@ -20,6 +20,7 @@ struct ICoreWebView2Environment;
 #define WM_SHELL_XFER_SLOT_RESULT (WM_USER + 120)
 #define WM_SHELL_MISSED_RESULT (WM_USER + 121)
 #define WM_SHELL_ALLDAY_RESULT (WM_USER + 122)
+#define WM_SHELL_MISSED_ACTION (WM_USER + 123)
 
 // MainShellDlg — النافذة الرئيسية الحديثة (WebView2 Shell).
 // تستضيف web-shell/ المضمّنة (IDR_MAIN_SHELL_HTML) بملء العميل،
@@ -44,6 +45,7 @@ public:
 	void FetchCallerInfo(pjsua_call_id call_id, const CString& number);
 	void SendIncomingInfo(pjsua_call_id call_id, const CString& json);
 	void PushCallState(pjsua_call_id call_id, const CString& state, const CString& number, const CString& name);
+	void PushCallOutcome(const CString& number, bool answered, bool localHangup);
 	void PushMessage(const CString& from, const CString& text);
 	void PushContacts();
 	void PushAccount();
@@ -78,6 +80,7 @@ protected:
 	afx_msg LRESULT OnShellHistory(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellFeedbackResult(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellMissedResult(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnShellMissedAction(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellFeedbackMy(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellFeedbackAction(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShellCallerInfo(WPARAM wParam, LPARAM lParam);
@@ -100,6 +103,7 @@ private:
 	int m_feedbackOffset;
 	CString m_lastNumber;
 	CString m_lastName;
+	CString m_callTag;
 
 	void InitWebView2();
 	void ExecuteShellScript(const CString& js);

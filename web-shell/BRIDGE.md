@@ -16,7 +16,7 @@
 
 | action | الحقول | الأنواع | الوصف |
 |---|---|---|---|
-| `makeCall` | `number` | `string` | بدء مكالمة صادرة |
+| `makeCall` | `number`, `tag?` | `string` | بدء مكالمة صادرة — `tag` (مثل `fb:<id>` أو `mc:<id>`) يُعاد مع نتيجة المكالمة |
 | `hangup` | `callId?` | `number` (`-1` = الحالية) | إنهاء المكالمة |
 | `answer` | `callId?` | `number` | الرد على الواردة |
 | `hold` | `callId?`, `on` | `number`, `boolean` | تعليق (`true`) / استئناف (`false`) |
@@ -40,11 +40,14 @@
 | `feedbackClaim` | `taskId` | `string` | ادعاء مهمة تغذية راجعة ⇒ تُصبح in_progress وتُسنَد للموظف، فتنتقل من New إلى My |
 | `feedbackRespond` | `taskId`, `outcome`, `score?`, `categories?`, `comment?`, `duration_sec?`, `next_attempt_at?` | — | تسجيل استجابة على مهمة (done / no_answer / refused / wrong_number / callback_later / not_applicable) |
 | `feedbackSkip` | `taskId` | `string` | تخطي مهمة نهائياً ⇒ status='skipped' |
+| `missedAttempt` | `taskId`, `counted`, `duration_sec?` | `number` | تسجيل محاولة اتصال بمهمة ميسد كول: `counted=0` إذا أغلق الموظف المكالمة أثناء الرنين (لا تُحتسب) |
 
-> **دورة حياة المهمة في الواجهة:** زر Call في لوحة New يرسل `feedbackClaim` + `makeCall`
-> معاً — تنتقل المهمة فوراً إلى لوحة My (بعد أن يبدّل C++ القائمتين عند نجاح الادعاء)،
-> ويسجّل الموظف النتيجة من لوحة My: "لا يرد" أو "تم الرد" (تفتح نافذة تسجيل
-> الفيدباك: تقييم 1-5 + ملاحظة، ثم `feedbackRespond(done, …)`).
+> **دورة حياة المهمة في الواجهة (تلقائية):** زر Call يرسل `feedbackClaim` + `makeCall(tag)`
+> معاً. عند انتهاء المكالمة يدفع C++ الدالة `onCallOutcome`:
+> - **تم الرد** ⇒ تُفتح بطاقة التقييم والملاحظات تلقائياً، ويُرسل `feedbackRespond(done, …)` عند الحفظ.
+> - **لم يُرد (إغلاق من الشبكة/المهلة)** ⇒ `feedbackRespond(no_answer)` فتُحتسب محاولة وتبقى المهمة
+>   في لوحة My بزر «إعادة الاتصال» فقط، وتُغلق بعد 3 محاولات.
+> - **الموظف أغلق المكالمة أثناء الرنين** ⇒ لا تُحتسب محاولة وتبقى المهمة كما هي.
 
 > `setPresence` يُعيَّن في `MainShellDlg::ProcessShellMessage` كالتالي:
 > `available/away` → إلغاء DND + نشر متاح، `busy` → تفعيل DND + نشر متاح،
@@ -78,6 +81,7 @@ window.chrome.webview.postMessage({ action: 'hold', callId: -1, on: true });
 | `onCallHistory` | `(jsonText: string)` | سجل السيرفر: `{rows:[{time,number,name,direction,status,duration,answered_by,has_rec}]}` من `GET /api/calls/history` — يُجلب عند `shellReady/getData` وبعد كل إنهاء بـ 4 ثوانٍ |
 | `onFeedbackQueue` | `(jsonText: string)` | قائمة المهام المستحقة (لوحة New): `{ok,data:[{id,phone,patient_name,visit_date,doctor,payer,visit_amount,status,attempts,max_attempts}],count}` — عدّاد فقاعة تبويب tasks هو `count` |
 | `onFeedbackMy` | `(jsonText: string)` | مهام الموظف قيد العمل (لوحة My) بنفس شكل `onFeedbackQueue` — تُجلب عند إقلاع القشرة وفتح التبويب وبعد كل إجراء ناجح |
+| `onCallOutcome` | `(tag: string, number: string, answered: boolean, localHangup: boolean)` | نتيجة مكالمة صادرة: `answered` = تم توصيلها، `localHangup` = الموظف أنهى المكالمة بنفسه (لا تُحتسب محاولة) |
 | `onUpdateState` | ... |
 
 مثال من C++ (نفس نمط `UpdateWebView` / `OnCrmSaveResult`):
