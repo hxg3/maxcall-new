@@ -990,7 +990,7 @@ void MainShellDlg::PushCallState(pjsua_call_id call_id, const CString& state, co
 		m_lastNumber.Empty();
 		m_lastName.Empty();
 		// تحديث سجل السيرفر بعد الإنهاء مباشرة
-		SetTimer(2, 4000, NULL);
+		SetTimer(2, 1500, NULL);
 	}
 	CString js;
 	js.Format(_T("onCallState(%d, '%s', '%s', '%s')"),

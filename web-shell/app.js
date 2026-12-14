@@ -2036,6 +2036,31 @@ window.onFeedbackQueue = (jsonText, append) => {
    * so a connected leg is NOT proof that the customer answered. When the leg
    * connected we wait for the CDR-backed call history and decide from it.
    */
+  /* Rating-card verification indicator + outcome polling: after a feedback
+     call the CDR-backed history decides answered/no-answer; poll it every
+     2.5s (20s cap, same worst case as the old single retry) and show
+     progress meanwhile instead of a silent wait. */
+  let _outcomePoll = null;
+
+  function _showVerifyingCall() {
+    let el = document.getElementById('fbVerifyingPill');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'fbVerifyingPill';
+      el.setAttribute('role', 'status');
+      el.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 z-[130] flex items-center gap-2 rounded-full bg-slate-900/90 px-4 py-2 text-sm text-white shadow-lg';
+      el.innerHTML = '<span class="inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/30 border-t-white"></span><span>Verifying call…</span>';
+      document.body.appendChild(el);
+    }
+    el.classList.remove('hidden');
+  }
+
+  function _hideVerifyingCall() {
+    const el = document.getElementById('fbVerifyingPill');
+    if (el) el.classList.add('hidden');
+    if (_outcomePoll) { clearInterval(_outcomePoll); _outcomePoll = null; }
+  }
+
   window.onCallOutcome = function (tag, number, answered, localHangup) {
     tag = String(tag || '');
     answered = answered === true;
@@ -2050,23 +2075,28 @@ window.onFeedbackQueue = (jsonText, append) => {
       return;
     }
     _pendingOutcome = { tag: tag, number: String(number || ''), localHangup: localHangup, dur: dur, startedAt: startedAt };
-    // The history arrives ~4s after the call; retry once if the CDR row is late.
-    setTimeout(function retry() {
+    // The CDR-backed history usually lands within a few seconds of the
+    // hangup (native also auto-fetches ~1.5s after the call ends): poll
+    // every 2.5s instead of one retry at 12s, same 20s worst-case cap.
+    _hideVerifyingCall(); // clear any superseded poll/pill first
+    if (tag.indexOf('fb:') === 0) _showVerifyingCall();
+    let _polls = 0;
+    _outcomePoll = setInterval(function () {
       const p = _pendingOutcome;
-      if (!p || p.tag !== tag) return;
-      if (!p.retried) {
-        p.retried = true;
-        try { MaxCallBridge.history(); } catch (e) { /* ignore */ }
-        setTimeout(retry, 8000);
-      } else {
+      if (!p || p.tag !== tag) { _hideVerifyingCall(); return; }
+      if (++_polls > 8) {
         _pendingOutcome = null;
+        _hideVerifyingCall();
         _finalizeCallOutcome(tag, number, false, localHangup, dur);
+        return;
       }
-    }, 12000);
+      try { MaxCallBridge.history(); } catch (e) { /* ignore */ }
+    }, 2500);
   };
 
   /** Apply the (possibly CDR-verified) outcome to its task. */
   function _finalizeCallOutcome(tag, number, answered, localHangup, dur) {
+    _hideVerifyingCall();
     if (tag.indexOf('fb:') === 0) {
       const id = Number(tag.slice(3));
       const task = _feedbackTasks.concat(_myTasks).find((x) => Number(x.id) === id)
