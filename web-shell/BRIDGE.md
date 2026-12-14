@@ -42,13 +42,16 @@
 | `feedbackRespond` | `taskId`, `outcome`, `score?`, `categories?`, `comment?`, `duration_sec?`, `next_attempt_at?` | — | تسجيل استجابة على مهمة (done / no_answer / refused / wrong_number / callback_later / not_applicable) |
 | `feedbackSkip` | `taskId` | `string` | تخطي مهمة نهائياً ⇒ status='skipped' |
 | `missedAttempt` | `taskId`, `counted`, `duration_sec?` | `number` | تسجيل محاولة اتصال بمهمة ميسد كول: `counted=0` إذا أغلق الموظف المكالمة أثناء الرنين (لا تُحتسب) |
+| `missedClaim` | `taskId` | `string` | ادعاء مهمة ميسد قبل الاتصال ⇒ قفل 15 دقيقة للجميع؛ الاتصال يبدأ فقط بعد `onClaimOk` |
 
-> **دورة حياة المهمة في الواجهة (تلقائية):** زر Call يرسل `feedbackClaim` + `makeCall(tag)`
-> معاً. عند انتهاء المكالمة يدفع C++ الدالة `onCallOutcome`:
+> **دورة حياة المهمة في الواجهة (تلقائية):** زر Call يرسل الادّعاء أولاً (`feedbackClaim` /
+> `missedClaim`) وينتظر تأكيد الخادم (`onClaimOk`) ثم يتصل `makeCall(tag)`؛ عند الرفض
+> (`onClaimFail`) لا اتصال وتُعاد مزامنة القوائم. عند انتهاء المكالمة يدفع C++ الدالة `onCallOutcome`:
 > - **تم الرد** ⇒ تُفتح بطاقة التقييم والملاحظات تلقائياً، ويُرسل `feedbackRespond(done, …)` عند الحفظ.
 > - **لم يُرد (إغلاق من الشبكة/المهلة)** ⇒ `feedbackRespond(no_answer)` فتُحتسب محاولة وتبقى المهمة
->   في لوحة My بزر «إعادة الاتصال» فقط، وتُغلق بعد 3 محاولات.
+>   في لوحة My، لكن إعادة الاتصال مقفلة 30 دقيقة (`next_attempt_at`)، وتُغلق بعد 3 محاولات.
 > - **الموظف أغلق المكالمة أثناء الرنين** ⇒ لا تُحتسب محاولة وتبقى المهمة كما هي.
+> - **الميسد:** المحاولة المحسوبة تغلق المهمة 30 دقيقة ثم تعود للمسبح؛ الإجابة تغلقها نهائياً.
 
 > `setPresence` يُعيَّن في `MainShellDlg::ProcessShellMessage` كالتالي:
 > `available/away` → إلغاء DND + نشر متاح، `busy` → تفعيل DND + نشر متاح،

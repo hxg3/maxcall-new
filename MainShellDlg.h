@@ -104,6 +104,10 @@ private:
 	CString m_lastNumber;
 	CString m_lastName;
 	CString m_callTag;
+	// Task ids whose claim confirmation the shell is waiting for (the call
+	// starts only when the server confirms). Cleared on the first completion.
+	CString m_pendingFeedbackClaimId;
+	CString m_pendingMissedClaimId;
 
 	void InitWebView2();
 	void ExecuteShellScript(const CString& js);

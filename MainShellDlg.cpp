@@ -700,6 +700,27 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		URLGetAsync(url, m_hWnd, WM_SHELL_MISSED_ACTION, true, postData, headers);
 		return;
 	}
+	if (action == _T("missedClaim")) {
+		CString taskId = JsStringToCString(root["taskId"]);
+		taskId.Trim();
+		if (taskId.IsEmpty()) {
+			return;
+		}
+		CString username = accountSettings.agentLoginName;
+		if (username.IsEmpty()) username = accountSettings.account.username;
+		CString password = accountSettings.account.password;
+		if (username.IsEmpty() || password.IsEmpty()) {
+			ExecuteShellScript(_T("onClaimFail('mc', '") + EscapeJs(taskId) + _T("')"));
+			return;
+		}
+		CString headers = _T("Content-Type: application/json\r\nAuthorization: ")
+			+ MakeBasicAuthHeader(username, password);
+		CString url;
+		url.Format(_T("http://maxcall.local:3001/api/missed-tasks/%s/claim"), (LPCTSTR)taskId);
+		m_pendingMissedClaimId = taskId;
+		URLGetAsync(url, m_hWnd, WM_SHELL_MISSED_ACTION, true, _T("{}"), headers);
+		return;
+	}
 	// الإجراءات (ادعاء / استجابة / تخطي) كلها POST على نفس النقاط، فتشترك في
 	// نفس بيانات الموظف ونفس ترويسة Basic auth.
 	if (action == _T("feedbackClaim") || action == _T("feedbackRespond") || action == _T("feedbackSkip")) {
@@ -714,6 +735,9 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		if (username.IsEmpty() || password.IsEmpty()) {
 			FILE* fp = fopen("maxcall_debug.log", "a");
 			if (fp) { fprintf(fp, "shell: feedback action skipped - no agent credentials\n"); fclose(fp); }
+			if (action == _T("feedbackClaim")) {
+				ExecuteShellScript(_T("onClaimFail('fb', '") + EscapeJs(taskId) + _T("')"));
+			}
 			return;
 		}
 		// JSON body: form encoding broke on comments containing &, = or Arabic,
@@ -725,6 +749,8 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		Json::Value body(Json::objectValue);
 		if (action == _T("feedbackClaim")) {
 			url.Format(_T("http://maxcall.local:3001/api/feedback/task/%s/claim"), (LPCTSTR)taskId);
+			// The shell dials only after the server confirms (onClaimOk).
+			m_pendingFeedbackClaimId = taskId;
 		}
 		else if (action == _T("feedbackRespond")) {
 			CString outcome = JsStringToCString(root["outcome"]);
@@ -1329,7 +1355,16 @@ LRESULT MainShellDlg::OnShellMissedAction(WPARAM wParam, LPARAM lParam)
 {
 	URLGetAsyncData* result = (URLGetAsyncData*)wParam;
 	if (result) {
-		if (result->statusCode >= 200 && result->statusCode < 300) {
+		bool ok = result->statusCode >= 200 && result->statusCode < 300;
+		if (!m_pendingMissedClaimId.IsEmpty()) {
+			CString pending = m_pendingMissedClaimId;
+			m_pendingMissedClaimId.Empty();
+			CString js;
+			js.Format(_T("onClaim%s('mc', '%s')"), ok ? _T("Ok") : _T("Fail"),
+				(LPCTSTR)EscapeJs(pending));
+			ExecuteShellScript(js);
+		}
+		if (ok) {
 			// A counted attempt may close the task, an uncounted one leaves it.
 			FetchMissedTasks();
 		}
@@ -1413,7 +1448,16 @@ LRESULT MainShellDlg::OnShellFeedbackAction(WPARAM wParam, LPARAM lParam)
 			fprintf(fp, "shell: feedback action status=%d\n", result->statusCode);
 			fclose(fp);
 		}
-		if (result->statusCode >= 200 && result->statusCode < 300) {
+		bool ok = result->statusCode >= 200 && result->statusCode < 300;
+		if (!m_pendingFeedbackClaimId.IsEmpty()) {
+			CString pending = m_pendingFeedbackClaimId;
+			m_pendingFeedbackClaimId.Empty();
+			CString js;
+			js.Format(_T("onClaim%s('fb', '%s')"), ok ? _T("Ok") : _T("Fail"),
+				(LPCTSTR)EscapeJs(pending));
+			ExecuteShellScript(js);
+		}
+		if (ok) {
 			FetchFeedbackQueue();
 			FetchFeedbackMy();
 		}

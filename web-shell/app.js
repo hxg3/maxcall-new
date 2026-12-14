@@ -63,6 +63,10 @@ let _lastDialed = '';
 let _pendingCallStartedAt = 0;
 /** @type {?{tag:string,number:string,localHangup:boolean,dur:number,startedAt:number}} Call waiting for CDR proof. */
 let _pendingOutcome = null;
+/** @type {?{kind:string,id:number,phone:string}} Task call waiting for its claim to be confirmed by the server. */
+let _pendingDial = null;
+/** @type {?number} Safety timeout for _pendingDial if the claim answer never arrives. */
+let _pendingDialTimer = null;
 /** @type {boolean} Whether the outbound call confirmation dialog is open. */
 let _callConfirmOpen = false;
 /** @type {string} Number waiting for confirmation. */
@@ -504,6 +508,14 @@ const MaxCallBridge = {
   missedAttempt(taskId, counted, durationSec) {
     _postToNative({ action: 'missedAttempt', taskId: String(taskId), counted: counted ? 1 : 0, duration_sec: Number(durationSec) || 0 });
   },
+
+  /**
+   * Claim a missed-callback task before calling (15-minute lock for everyone).
+   * The call itself starts only after C++ reports onClaimOk.
+   * @param {number|string} taskId Missed task id.
+   * @returns {void}
+   */
+  missedClaim(taskId) { _postToNative({ action: 'missedClaim', taskId: String(taskId) }); },
 
   // ---------- Receivers: C++ -> JS (called via ExecuteScript) ----------
 
@@ -1193,6 +1205,8 @@ function _switchFeedbackSub(which) {
   });
   document.getElementById('fbPaneNew')?.classList.toggle('hidden', !isNew);
   document.getElementById('fbPaneMy')?.classList.toggle('hidden', isNew);
+  // Switching to My always re-reads the server copy (attempt counters, due times).
+  if (!isNew) _fetchFeedbackMy();
 }
 
 /** Wire up all DOM controls. */
@@ -1564,6 +1578,9 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
     if (err) err.classList.add('hidden');
     _feedbackLoading = true;
     _updateFeedbackLoadMore(false);
+    // If the native side never answers (e.g. no credentials), do not let the
+    // flag block polling forever.
+    setTimeout(function () { if (_feedbackLoading) _feedbackLoading = false; }, 20000);
     MaxCallBridge.feedbackQueue(offset);
   }
 
@@ -1574,9 +1591,13 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
 
   // Keep the Tasks tab live like the Missed tab, but only while it is visible
   // and no request is in flight (the render dedupe above avoids any flicker).
+  // Both panes refresh: My carries the attempt counters employees watch.
   setInterval(function () {
     const tab = document.getElementById('tabFeedback');
-    if (tab && !tab.classList.contains('hidden') && !_feedbackLoading) _fetchFeedbackQueue();
+    if (tab && !tab.classList.contains('hidden') && !_feedbackLoading) {
+      _fetchFeedbackQueue();
+      _fetchFeedbackMy();
+    }
   }, 15000);
 
   /** Shared task card shell (name + chips + meta, actions right). */
@@ -1636,8 +1657,8 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
   }
 
   /** Compact icon button used in task cards. */
-  function _taskBtn(action, title, cls, svg) {
-    return '<button data-act="' + action + '" title="' + title + '" aria-label="' + title + '" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full ' + cls + ' active:scale-95">' + svg + '</button>';
+  function _taskBtn(action, title, cls, svg, disabled) {
+    return '<button data-act="' + action + '" title="' + title + '" aria-label="' + title + '"' + (disabled ? ' disabled' : '') + ' class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full ' + cls + (disabled ? ' opacity-40' : ' active:scale-95') + '">' + svg + '</button>';
   }
 
   const CALL_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg>';
@@ -1664,11 +1685,7 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
     row.querySelector('[data-chips]').innerHTML = _chipsHtml(t);
     row.querySelector('[data-meta]').textContent = (t.phone || '') + ' · ' + attempts;
     const callBtn = row.querySelector('[data-act="call"]');
-    if (callBtn) callBtn.addEventListener('click', () => {
-      MaxCallBridge.feedbackClaim(t.id);
-      MaxCallBridge.makeCall(t.phone, 'fb:' + t.id);
-      _switchTab('tabDial');
-    });
+    if (callBtn) callBtn.addEventListener('click', () => { _claimThenCall('fb', t); });
     const popupBtn = row.querySelector('[data-act="popup"]');
     if (popupBtn) popupBtn.addEventListener('click', () => { MaxCallBridge.openPopup(t.phone); });
     list.appendChild(row);
@@ -1743,19 +1760,17 @@ window.onPinState = (...a) => MaxCallBridge.onPinState(...a);
       const row = _taskCard();
       // An unanswered call comes back here: only "call again" is offered.
       // The rating card opens by itself when a call is answered.
+      // Inside the 30-minute spacing the button is disabled with its due time.
+      const callable = _taskCallable(t);
       row.innerHTML +=
         '<div class="flex shrink-0 items-center gap-1.5">' +
-        _taskBtn('call', 'Call again', 'bg-emerald-500 text-white', CALL_SVG) +
+        _taskBtn('call', callable ? 'Call again' : 'Available after spacing', callable ? 'bg-emerald-500 text-white' : 'bg-slate-300 text-white', CALL_SVG, !callable) +
         '</div>';
       row.querySelector('p').textContent = t.patient_name || '—';
       row.querySelector('[data-chips]').innerHTML = _chipsHtml(t);
       row.querySelector('[data-meta]').textContent =
-        (t.phone || '') + ' · ' + String(t.attempts || 0) + '/' + String(t.max_attempts || 3);
-      row.querySelector('[data-act="call"]').addEventListener('click', () => {
-        MaxCallBridge.feedbackClaim(t.id);
-        MaxCallBridge.makeCall(t.phone, 'fb:' + t.id);
-        _switchTab('tabDial');
-      });
+        (t.phone || '') + ' · ' + String(t.attempts || 0) + '/' + String(t.max_attempts || 3) + _dueText(t);
+      row.querySelector('[data-act="call"]').addEventListener('click', () => { _claimThenCall('fb', t); });
       list.appendChild(row);
     });
     _setFeedbackCounts();
@@ -1811,6 +1826,64 @@ function _renderMissedTasks(list) {
   if (empty) empty.classList.toggle('hidden', _missedTasks.length > 0);
   _wireMissed();
 }
+/** Parse a server naive-local (+04) timestamp to epoch ms (0 when unusable). */
+function _localMs(str) {
+  const s = String(str == null ? '' : str).trim();
+  if (!s) return 0;
+  const OMAN = 4 * 3600 * 1000; // app + DB are Asia/Muscat +04; stored stamps have no tz suffix
+  const hasTz = /[zZ]|[+-]\d{2}:?\d{2}$/.test(s);
+  const rx = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (rx && !hasTz) return Date.UTC(+rx[1], +rx[2] - 1, +rx[3], +rx[4], +rx[5], +(rx[6] || 0)) - OMAN;
+  const ms = Date.parse(s.replace(' ', 'T'));
+  return isNaN(ms) ? 0 : ms;
+}
+
+/** " · retry HH:MM" while the 30-minute spacing after a counted attempt runs. */
+function _dueText(t) {
+  const ms = _localMs(t && t.next_attempt_at);
+  if (!ms || ms <= Date.now()) return '';
+  const d = new Date(ms + 4 * 3600 * 1000); // render in Oman wall time
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mm = String(d.getUTCMinutes()).padStart(2, '0');
+  return ' · retry ' + hh + ':' + mm;
+}
+
+/** A task is callable only once its spacing deadline has passed. */
+function _taskCallable(t) {
+  const ms = _localMs(t && t.next_attempt_at);
+  return !ms || ms <= Date.now();
+}
+
+/**
+ * Claim-then-call: the SIP call starts only after the server confirms the
+ * claim (C++ pushes onClaimOk), so a task already taken by someone else or
+ * still inside its spacing window is never dialled. Feedback tasks also
+ * move New -> My optimistically; the server refetch reconciles on failure.
+ */
+function _claimThenCall(kind, t) {
+  if (!t || !t.id || !_taskCallable(t)) return;
+  _pendingDial = { kind: kind, id: Number(t.id), phone: String(t.phone || '') };
+  clearTimeout(_pendingDialTimer);
+  _pendingDialTimer = setTimeout(function () {
+    if (_pendingDial && _pendingDial.id === Number(t.id)) {
+      _pendingDial = null;
+      _fetchFeedbackQueue(); _fetchFeedbackMy(); _fetchMissedTasks();
+    }
+  }, 10000);
+  if (kind === 'fb') {
+    const idx = _feedbackTasks.findIndex((x) => Number(x.id) === Number(t.id));
+    if (idx >= 0 && !_myTasks.some((x) => Number(x.id) === Number(t.id))) {
+      _myTasks = _myTasks.concat([_feedbackTasks[idx]]);
+      _feedbackTasks = _feedbackTasks.filter((x) => Number(x.id) !== Number(t.id));
+      _renderFeedback(JSON.stringify({ ok: true, data: _feedbackTasks, total: _feedbackTasks.length, has_more: false }), false);
+      _renderMy(JSON.stringify(_myTasks));
+    }
+    MaxCallBridge.feedbackClaim(t.id);
+  } else {
+    MaxCallBridge.missedClaim(t.id);
+  }
+}
+
 function _relSince(iso) {
   const str = String(iso == null ? '' : iso).trim();
   if (!str) return '';
@@ -1869,18 +1942,22 @@ function _missedCard(t) {
   if (t.his_nationality) chips.push(_missedChip(String(t.his_nationality).slice(0, 12)));
   if (t.his_payer) chips.push(_missedChip(String(t.his_payer).slice(0, 12)));
   const when = _relMissed(t.missed_at);
+  const callable = _taskCallable(t);
+  const due = _dueText(t);
   // single compact line: phone - <clear since-time> - attempts (no "Missed"/"callbacks")
   return '<div class="rounded-2xl border border-slate-100 bg-white p-2.5" data-missed-id="' + _esc(String(t.id)) + '">'
     + '<div class="flex items-center justify-between gap-2">'
     + '<div class="min-w-0"><p class="truncate text-xs font-bold select-text">' + name + '</p></div>'
     + '<div class="flex shrink-0 items-center gap-1.5">'
-    + '<button type="button" data-mact="call" data-id="' + _esc(String(t.id)) + '" data-num="' + phone + '" title="Call" aria-label="Call" class="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500 text-white active:scale-95">' + _MISSED_CALL_SVG + '</button>'
+    + '<button type="button" data-mact="call" data-id="' + _esc(String(t.id)) + '" data-num="' + phone + '" title="' + (callable ? 'Call' : 'Available after spacing') + '" aria-label="Call"' + (callable ? '' : ' disabled') + ' class="flex h-8 w-8 items-center justify-center rounded-full ' + (callable ? 'bg-emerald-500 text-white active:scale-95' : 'bg-slate-300 text-white opacity-40') + '">' + _MISSED_CALL_SVG + '</button>'
     + '<button type="button" data-mact="popup" data-num="' + phone + '" title="Caller details" aria-label="Caller details" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-white active:scale-95">' + _MISSED_INFO_SVG + '</button>'
     + '</div></div>'
     + '<div data-chips class="mt-1.5 flex flex-wrap items-center gap-1">' + chips.join('') + '</div>'
     + '<p class="mt-1 truncate text-[11px] select-text" dir="ltr">' + phone
     + (when ? ' - <span class="font-bold text-red-600">' + _esc(when) + '</span>' : '')
-    + ' - <span class="font-bold text-slate-500">' + _esc(attempts) + '</span></p>'
+    + ' - <span class="font-bold text-slate-500">' + _esc(attempts) + '</span>'
+    + (due ? ' - <span class="font-bold text-amber-600">' + _esc(due.replace(/^ · /, '')) + '</span>' : '')
+    + '</p>'
     + '</div>';
 }
 function _nameOf(meta) {
@@ -1903,7 +1980,11 @@ function _wireMissed() {
     btn.addEventListener('click', () => {
       const num = btn.dataset.num || '';
       if (!num) return;
-      if (btn.dataset.mact === 'call') { MaxCallBridge.makeCall(num, 'mc:' + (btn.dataset.id || '')); _switchTab('tabDial'); }
+      if (btn.dataset.mact === 'call') {
+        const t = _missedTasks.find((x) => String(x.id) === String(btn.dataset.id || ''))
+          || { id: btn.dataset.id || '', phone: num };
+        _claimThenCall('mc', t);
+      }
       else if (btn.dataset.mact === 'popup') { MaxCallBridge.openPopup(num); }
     });
   });
@@ -1924,6 +2005,26 @@ window.onFeedbackQueue = (jsonText, append) => {
   /** Called by C++ via ExecuteScript when the claimed-task list arrives. */
   window.onFeedbackMy = (jsonText) => {
     _renderMy(jsonText);
+  };
+
+  /** C++ -> JS: the server confirmed a claim; start the pending call now. */
+  window.onClaimOk = function (kind, id) {
+    const p = _pendingDial;
+    if (!p || p.kind !== kind || p.id !== Number(id)) return;
+    _pendingDial = null;
+    clearTimeout(_pendingDialTimer);
+    MaxCallBridge.makeCall(p.phone, kind + ':' + p.id);
+    _switchTab('tabDial');
+  };
+
+  /** C++ -> JS: claim refused (taken / spacing). Re-sync lists, dial nothing. */
+  window.onClaimFail = function (kind, id) {
+    const p = _pendingDial;
+    if (p && p.kind === kind && p.id === Number(id)) {
+      _pendingDial = null;
+      clearTimeout(_pendingDialTimer);
+    }
+    _fetchFeedbackQueue(); _fetchFeedbackMy(); _fetchMissedTasks();
   };
 
   /**
@@ -2024,7 +2125,7 @@ window.onFeedbackQueue = (jsonText, append) => {
     }
     if (!best) return;
     const status = String(best.status || '');
-    const answered = ['outgoing', 'called-back-answered', 'answered', 'answered-by'].indexOf(status) !== -1;
+    const answered = ['outgoing', 'called-back-answered', 'answered', 'answered-by', 'answered-human'].indexOf(status) !== -1;
     _pendingOutcome = null;
     _finalizeCallOutcome(p.tag, p.number, answered, p.localHangup, p.dur);
   }
