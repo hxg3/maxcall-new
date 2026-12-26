@@ -1852,13 +1852,16 @@ function _checkMissedAlert() {
   let overdue = false;
   for (let i = 0; i < _missedTasks.length; i++) {
     const t = _missedTasks[i];
-    if ((t.status || '').toLowerCase() !== 'open') continue;
+    const st = (t.status || '').toLowerCase();
+    // Treat a task as open unless it has an explicit closed/completed status.
+    // A missing status means the task is still open in the missed list.
+    if (st === 'closed' || st === 'completed' || st === 'resolved' || st === 'done') continue;
     const missedMs = _localMs(t && t.missed_at);
     if (!missedMs) continue;
     if (now - missedMs >= halfHourMs) { overdue = true; break; }
   }
   if (overdue && (!_lastMissedAlertTime || now - _lastMissedAlertTime >= halfHourMs)) {
-    try { MaxCallBridge.playMissedAlert(); } catch (e) {}
+    try { _postToNative({ action: 'playMissedAlert' }); } catch (e) {}
     _lastMissedAlertTime = now;
   }
 }
