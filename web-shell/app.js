@@ -1835,6 +1835,7 @@ function _localMs(str) {
   const hasTz = /[zZ]|[+-]\d{2}:?\d{2}$/.test(s);
   const rx = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
   if (rx && !hasTz) return Date.UTC(+rx[1], +rx[2] - 1, +rx[3], +rx[4], +rx[5], +(rx[6] || 0)) - OMAN;
+  // ISO with Z / offset -> Date.parse already gives epoch ms (server stamps are local +04 without tz)
   const ms = Date.parse(s.replace(' ', 'T'));
   return isNaN(ms) ? 0 : ms;
 }
@@ -1849,14 +1850,21 @@ function _checkMissedAlert() {
   const now = Date.now();
   const halfHourMs = 30 * 60 * 1000;
   let overdue = false;
+  let oldestMs = 0;
+  let oldestPhone = '';
   for (let i = 0; i < _missedTasks.length; i++) {
     const t = _missedTasks[i];
     if ((t.status || '').toLowerCase() !== 'open') continue;
     const missedMs = _localMs(t && t.missed_at);
     if (!missedMs) continue;
+    if (missedMs > oldestMs) { oldestMs = missedMs; oldestPhone = t.phone || ''; }
     if (now - missedMs >= halfHourMs) { overdue = true; break; }
   }
+  const ageMin = oldestMs ? Math.round((now - oldestMs) / 60000) : 0;
+  MaxCallBridge.uiLog('missed-alert overdue=' + overdue + ' ageMin=' + ageMin + ' phone=' + oldestPhone +
+    ' lastAlert=' + _lastMissedAlertTime);
   if (overdue && (!_lastMissedAlertTime || now - _lastMissedAlertTime >= halfHourMs)) {
+    MaxCallBridge.uiLog('missed-alert PLAY');
     try { MaxCallBridge.playMissedAlert(); } catch (e) {}
     _lastMissedAlertTime = now;
   }
