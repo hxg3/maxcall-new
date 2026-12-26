@@ -2258,21 +2258,14 @@ function _checkMissedAlert() {
   const now = Date.now();
   const halfHourMs = 30 * 60 * 1000;
   let overdue = false;
-  let oldestMs = 0;
-  let oldestPhone = '';
   for (let i = 0; i < _missedTasks.length; i++) {
     const t = _missedTasks[i];
     if ((t.status || '').toLowerCase() !== 'open') continue;
     const missedMs = _localMs(t && t.missed_at);
     if (!missedMs) continue;
-    if (missedMs > oldestMs) { oldestMs = missedMs; oldestPhone = t.phone || ''; }
     if (now - missedMs >= halfHourMs) { overdue = true; break; }
   }
-  const ageMin = oldestMs ? Math.round((now - oldestMs) / 60000) : 0;
-  MaxCallBridge.uiLog('missed-alert overdue=' + overdue + ' ageMin=' + ageMin + ' phone=' + oldestPhone +
-    ' lastAlert=' + _lastMissedAlertTime);
   if (overdue && (!_lastMissedAlertTime || now - _lastMissedAlertTime >= halfHourMs)) {
-    MaxCallBridge.uiLog('missed-alert PLAY');
     try { MaxCallBridge.playMissedAlert(); } catch (e) {}
     _lastMissedAlertTime = now;
   }
