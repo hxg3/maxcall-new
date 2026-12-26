@@ -460,6 +460,20 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		PushSoundDevices();
 		return;
 	}
+	if (action == _T("playMissedAlert")) {
+		// Loop ring.wav on the Ringing device (#8088 -> msip_audio_ring)
+		if (mainDlg && IsWindow(mainDlg->m_hWnd)) {
+			mainDlg->PlayerPlay(accountSettings.pathExe + _T("\\res\\ring.wav"),
+				false, false, false);
+		}
+		return;
+	}
+	if (action == _T("stopMissedAlert")) {
+		if (mainDlg && IsWindow(mainDlg->m_hWnd)) {
+			mainDlg->PlayerStop();
+		}
+		return;
+	}
 	if (action == _T("openSettings")) {
 		mainDlg->OnMenuSettings();
 		return;
