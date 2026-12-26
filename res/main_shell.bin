@@ -2218,7 +2218,7 @@ var _MISSED_INFO_SVG = '<span class="text-lg font-semibold leading-none">!</span
 
 /* ---- Missed callback tasks (Missed tab) ---- */
 let _missedTasks = [];
-let _missedAlertPlaying = false;
+let _lastMissedAlertTime = 0;
 function _fetchMissedTasks() { try { MaxCallBridge.missedTasks(); } catch (e) {} }
 function _setMissedCount(n) {
   const b = document.getElementById('missedCountBadge');
@@ -2249,8 +2249,9 @@ function _localMs(str) {
 
 /**
  * Missed-call audio alert: if any open missed task is older than 30 minutes,
- * play ring.wav on the Ringing device (#8088 -> msip_audio_ring) until all
- * open missed tasks are cleared. Checked on every missed-tasks refresh.
+ * play a short ring.wav beep ONCE on the Ringing device (#8088 -> msip_audio_ring).
+ * The beep repeats once per 30 minutes while overdue open tasks remain.
+ * Checked on every missed-tasks refresh.
  */
 function _checkMissedAlert() {
   const now = Date.now();
@@ -2263,13 +2264,9 @@ function _checkMissedAlert() {
     if (!missedMs) continue;
     if (now - missedMs >= halfHourMs) { overdue = true; break; }
   }
-  if (overdue && !_missedAlertPlaying) {
+  if (overdue && (!_lastMissedAlertTime || now - _lastMissedAlertTime >= halfHourMs)) {
     try { MaxCallBridge.playMissedAlert(); } catch (e) {}
-    _missedAlertPlaying = true;
-  }
-  else if (!overdue && _missedAlertPlaying) {
-    try { MaxCallBridge.stopMissedAlert(); } catch (e) {}
-    _missedAlertPlaying = false;
+    _lastMissedAlertTime = now;
   }
 }
 

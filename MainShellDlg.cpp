@@ -461,10 +461,27 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		return;
 	}
 	if (action == _T("playMissedAlert")) {
-		// Loop ring.wav on the Ringing device (#8088 -> msip_audio_ring)
+		// Play ring.wav ONCE on the Ringing device (#8088 -> msip_audio_ring),
+		// as a short beep pulse for overdue missed tasks.
+		FILE* fp = fopen("maxcall_debug.log", "a");
+		if (fp) {
+			fprintf(fp, "[missed-alert] playMissedAlert called, mainDlg=%p, pathExe='%ls'\n",
+				mainDlg, (LPCSTR)CStringA(accountSettings.pathExe));
+			fclose(fp);
+		}
 		if (mainDlg && IsWindow(mainDlg->m_hWnd)) {
 			mainDlg->PlayerPlay(accountSettings.pathExe + _T("\\res\\ring.wav"),
-				false, false, false);
+				true, false, false);
+			if (fp) {
+				fprintf(fp, "[missed-alert] PlayerPlay invoked\n");
+				fclose(fp);
+			}
+		}
+		else {
+			if (fp) {
+				fprintf(fp, "[missed-alert] mainDlg NULL or window not ready\n");
+				fclose(fp);
+			}
 		}
 		return;
 	}
