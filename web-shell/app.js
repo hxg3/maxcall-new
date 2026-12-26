@@ -1850,6 +1850,8 @@ function _checkMissedAlert() {
   const now = Date.now();
   const halfHourMs = 30 * 60 * 1000;
   let overdue = false;
+  let oldestMs = 0;
+  let oldestIdx = -1;
   for (let i = 0; i < _missedTasks.length; i++) {
     const t = _missedTasks[i];
     const st = (t.status || '').toLowerCase();
@@ -1857,9 +1859,13 @@ function _checkMissedAlert() {
     // A missing status means the task is still open in the missed list.
     if (st === 'closed' || st === 'completed' || st === 'resolved' || st === 'done') continue;
     const missedMs = _localMs(t && t.missed_at);
+    const ageMin = missedMs ? Math.round((now - missedMs) / 60000) : -1;
+    if (missedMs > oldestMs) { oldestMs = missedMs; oldestIdx = i; }
+    MaxCallBridge.uiLog('missed-alert task idx=' + i + ' status=' + st + ' missed_at=' + (t && t.missed_at) + ' ageMin=' + ageMin + ' overdue=' + (ageMin >= 30));
     if (!missedMs) continue;
     if (now - missedMs >= halfHourMs) { overdue = true; break; }
   }
+  MaxCallBridge.uiLog('missed-alert overdue=' + overdue + ' oldestIdx=' + oldestIdx + ' oldestAgeMin=' + (oldestMs ? Math.round((now - oldestMs) / 60000) : -1) + ' lastAlert=' + _lastMissedAlertTime + ' canPlay=' + (overdue && (!_lastMissedAlertTime || now - _lastMissedAlertTime >= halfHourMs)));
   if (overdue && (!_lastMissedAlertTime || now - _lastMissedAlertTime >= halfHourMs)) {
     try { _postToNative({ action: 'playMissedAlert' }); } catch (e) {}
     _lastMissedAlertTime = now;

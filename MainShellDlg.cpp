@@ -491,6 +491,15 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		}
 		return;
 	}
+	if (action == _T("uiLog")) {
+		CString logMsg = JsStringToCString(root["msg"]);
+		FILE* fp = fopen("maxcall_debug.log", "a");
+		if (fp) {
+			fprintf(fp, "[ui] %ls\n", (LPCTSTR)logMsg);
+			fclose(fp);
+		}
+		return;
+	}
 	if (action == _T("openSettings")) {
 		mainDlg->OnMenuSettings();
 		return;
