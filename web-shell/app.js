@@ -1811,6 +1811,7 @@ var _MISSED_INFO_SVG = '<span class="text-lg font-semibold leading-none">!</span
 /* ---- Missed callback tasks (Missed tab) ---- */
 let _missedTasks = [];
 let _lastMissedAlertTime = 0;
+let _lastOverdueCount = 0;
 function _fetchMissedTasks() { try { MaxCallBridge.missedTasks(); } catch (e) {} }
 function _setMissedCount(n) {
   const b = document.getElementById('missedCountBadge');
@@ -1849,24 +1850,29 @@ function _localMs(str) {
 function _checkMissedAlert() {
   const now = Date.now();
   const halfHourMs = 30 * 60 * 1000;
-  let overdue = false;
+  let overdueCount = 0;
   let oldestMs = 0;
-  let oldestIdx = -1;
   for (let i = 0; i < _missedTasks.length; i++) {
     const t = _missedTasks[i];
     const st = (t.status || '').toLowerCase();
-    // Treat a task as open unless it has an explicit closed/completed status.
-    // A missing status means the task is still open in the missed list.
     if (st === 'closed' || st === 'completed' || st === 'resolved' || st === 'done') continue;
     const missedMs = _localMs(t && t.missed_at);
-    const ageMin = missedMs ? Math.round((now - missedMs) / 60000) : -1;
-    if (missedMs > oldestMs) { oldestMs = missedMs; oldestIdx = i; }
-    _postToNative({ action: 'uiLog', text: 'missed-alert task idx=' + i + ' status=' + st + ' missed_at=' + (t && t.missed_at) + ' ageMin=' + ageMin + ' overdue=' + (ageMin >= 30) });
     if (!missedMs) continue;
-    if (now - missedMs >= halfHourMs) { overdue = true; break; }
+    if (missedMs > oldestMs) { oldestMs = missedMs; }
+    if (now - missedMs >= halfHourMs) { overdueCount++; }
   }
-  _postToNative({ action: 'uiLog', text: 'missed-alert overdue=' + overdue + ' oldestIdx=' + oldestIdx + ' oldestAgeMin=' + (oldestMs ? Math.round((now - oldestMs) / 60000) : -1) + ' lastAlert=' + _lastMissedAlertTime + ' canPlay=' + (overdue && (!_lastMissedAlertTime || now - _lastMissedAlertTime >= halfHourMs)) });
-  if (overdue && (!_lastMissedAlertTime || now - _lastMissedAlertTime >= halfHourMs)) {
+  const overdue = overdueCount > 0;
+  const newOverdue = overdue && _lastOverdueCount === 0;
+  const cleared = !overdue && _lastOverdueCount > 0;
+  // Reset the global timer when all tasks are cleared or a new task becomes overdue,
+  // so the next overdue task triggers an immediate alert instead of waiting for the
+  // old 30-minute window to expire.
+  if (cleared || newOverdue) { _lastMissedAlertTime = 0; }
+  _lastOverdueCount = overdueCount;
+  const canPlay = overdue && (!_lastMissedAlertTime || now - _lastMissedAlertTime >= halfHourMs);
+  const oldestAgeMin = oldestMs ? Math.round((now - oldestMs) / 60000) : -1;
+  _postToNative({ action: 'uiLog', text: 'missed-alert count=' + overdueCount + ' oldestAgeMin=' + oldestAgeMin + ' lastAlert=' + _lastMissedAlertTime + ' canPlay=' + canPlay + (cleared ? ' CLEARED' : '') + (newOverdue ? ' NEW' : '') });
+  if (canPlay) {
     try { _postToNative({ action: 'playMissedAlert' }); } catch (e) {}
     _lastMissedAlertTime = now;
   }
