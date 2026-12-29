@@ -492,7 +492,7 @@ void MainShellDlg::ProcessShellMessage(CString& message)
 		return;
 	}
 	if (action == _T("uiLog")) {
-		CString logMsg = JsStringToCString(root["msg"]);
+		CString logMsg = JsStringToCString(root["text"]);
 		FILE* fp = fopen("maxcall_debug.log", "a");
 		if (fp) {
 			fprintf(fp, "[ui] %ls\n", (LPCTSTR)logMsg);
